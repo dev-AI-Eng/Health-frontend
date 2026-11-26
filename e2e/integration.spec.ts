@@ -112,6 +112,23 @@ test.describe("reading", () => {
     await expect(page.locator("td.font-mono").first()).toContainText("*");
   });
 
+  test("a document typed with a space or a dash is refused in words, and the form stays", async ({
+    page,
+  }) => {
+    await page.goto("/patients");
+    for (const typed of ["1020 304 050", "AB-1234567"]) {
+      await page.getByLabel("Documento").fill(typed);
+      await page.getByRole("button", { name: "Buscar" }).click();
+
+      // The API's own sentence reaches the receptionist, not a generic failure
+      // (the hint under the form says the same thing in other words, so this
+      // matches the refusal's wording only), and the form is still there to
+      // fix the number in.
+      await expect(page.getByText(/no puede llevar espacios ni guiones/)).toBeVisible();
+      await expect(page.getByLabel("Documento")).toHaveValue(typed);
+    }
+  });
+
   test("every page in the nav loads", async ({ page }) => {
     for (const [href, heading] of [
       ["/appointments", "Citas"],
