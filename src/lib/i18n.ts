@@ -106,8 +106,8 @@ const COPY = {
   // names and identifiers are encrypted, and a receptionist who types half a
   // number and sees nobody would otherwise conclude the patient is missing.
   "patients.search.hint": [
-    "La búsqueda es exacta: escriba el número completo, con o sin puntos y espacios. Todavía no se puede buscar por nombre.",
-    "Search is exact: type the full number, with or without dots and spaces. Searching by name is not available yet.",
+    "La búsqueda es exacta: escriba el número completo, con o sin puntos, pero sin espacios ni guiones. Los pasaportes y permisos pueden llevar letras. Todavía no se puede buscar por nombre.",
+    "Search is exact: type the full number, with or without dots, but no spaces or dashes. Passports and permits may contain letters. Searching by name is not available yet.",
   ],
   "patients.noMatch": [
     "Ningún paciente coincide con esa búsqueda. Verifique que el número esté completo.",
