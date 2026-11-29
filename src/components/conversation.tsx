@@ -51,6 +51,8 @@ export interface ChatLabels {
   escalated: string;
   nothingSent: string;
   examples: string;
+  flowTitle: string;
+  flowHint: string;
   noPatient: string;
   resolved: string;
 }
@@ -65,16 +67,24 @@ const EXAMPLES: readonly string[] = [
   "No quiero más mensajes",
 ];
 
+/** One step of the reschedule flow: the words a patient would send, and what the button says. */
+export interface FlowStep {
+  message: string;
+  label: string;
+}
+
 type Outcome = { turn: ConversationTurn } | { error: string } | null;
 
 export function ConversationSimulator({
   action,
   labels,
   defaultPhone,
+  flow,
 }: {
   action: (form: FormData) => Promise<ActionResult & { turn?: ConversationTurn }>;
   labels: ChatLabels;
   defaultPhone: string;
+  flow: readonly FlowStep[];
 }) {
   const [text, setText] = useState("Si, confirmo");
   const [phone, setPhone] = useState(defaultPhone);
@@ -146,6 +156,27 @@ export function ConversationSimulator({
                   className="hover:bg-accent rounded-md border px-2 py-1 text-xs transition-colors disabled:opacity-50"
                 >
                   {example}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <p id="flow_title" className="text-muted-foreground mb-1 text-xs font-medium">
+              {labels.flowTitle}
+            </p>
+            <p className="text-muted-foreground mb-2 text-xs">{labels.flowHint}</p>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="flow_title">
+              {flow.map((step) => (
+                <button
+                  key={step.label}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => setText(step.message)}
+                  title={step.message}
+                  className="hover:bg-accent rounded-md border px-2 py-1 text-xs transition-colors disabled:opacity-50"
+                >
+                  {step.label}
                 </button>
               ))}
             </div>

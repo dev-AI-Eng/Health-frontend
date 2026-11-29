@@ -64,6 +64,14 @@ function keys(): string[] {
     "error.reference",
     "chat.messagePlaceholder",
     "chat.messageHint",
+    "chat.flowTitle",
+    "chat.flowHint",
+    "chat.flow.ask",
+    "chat.flow.other",
+    "chat.flow.cancel",
+    "chat.flow.pickNumber",
+    "chat.flow.pickWords",
+    "chat.flow.confirm",
   ];
 }
 
