@@ -106,8 +106,8 @@ const COPY = {
   // names and identifiers are encrypted, and a receptionist who types half a
   // number and sees nobody would otherwise conclude the patient is missing.
   "patients.search.hint": [
-    "La búsqueda es exacta: escriba el número completo, con o sin puntos y espacios. Todavía no se puede buscar por nombre.",
-    "Search is exact: type the full number, with or without dots and spaces. Searching by name is not available yet.",
+    "La búsqueda es exacta: escriba el número completo, con o sin puntos, pero sin espacios ni guiones. Los pasaportes y permisos pueden llevar letras. Todavía no se puede buscar por nombre.",
+    "Search is exact: type the full number, with or without dots, but no spaces or dashes. Passports and permits may contain letters. Searching by name is not available yet.",
   ],
   "patients.noMatch": [
     "Ningún paciente coincide con esa búsqueda. Verifique que el número esté completo.",
@@ -588,6 +588,25 @@ const COPY = {
     "The patient is resolved from the number, as WhatsApp would. An unregistered number gets a reply that names nobody.",
   ],
   "chat.message": ["Mensaje del paciente", "Patient's message"],
+  "chat.messagePlaceholder": [
+    "Escriba el número de la opción: una fecha, otras fechas o cancelar",
+    "Type the option number: a date, other dates or cancel",
+  ],
+  "chat.messageHint": [
+    "Para responder a una oferta, el paciente escribe el número de la opción: 1 a 5 son las fechas, 6 pide otras fechas y 7 cancela la cita. También se entiende «la segunda», «otras fechas» o «cancelar».",
+    "To answer an offer, the patient types the option number: 1 to 5 are the dates, 6 asks for other dates and 7 cancels the appointment. Words such as \"la segunda\", \"otras fechas\" or \"cancelar\" are understood too.",
+  ],
+  "chat.flowTitle": ["Reprogramación paso a paso", "Reschedule step by step"],
+  "chat.flowHint": [
+    "Cada botón escribe el mensaje de un paso. Envíelos en orden con el mismo paciente: pedir fechas (primer grupo de 5), otras fechas (segundo grupo), otras fechas otra vez (mensaje de cierre). Elegir una fecha reprograma la cita y 7 la cancela.",
+    "Each button writes the message for one step. Send them in order with the same patient: ask for dates (first group of 5), other dates (second group), other dates again (closing message). Choosing a date reschedules the appointment and 7 cancels it.",
+  ],
+  "chat.flow.ask": ["Pedir fechas", "Ask for dates"],
+  "chat.flow.other": ["6 · Otras fechas", "6 · Other dates"],
+  "chat.flow.cancel": ["7 · Cancelar la cita", "7 · Cancel appointment"],
+  "chat.flow.pickNumber": ["2 · Elegir la fecha 2", "2 · Choose date 2"],
+  "chat.flow.pickWords": ["«la segunda» · en palabras", "\"la segunda\" · in words"],
+  "chat.flow.confirm": ["Confirmar la cita", "Confirm the appointment"],
   "chat.send": ["Enviar", "Send"],
   "chat.sending": ["Procesando…", "Processing…"],
   "chat.patient": ["Paciente", "Patient"],

@@ -46,10 +46,23 @@ export default async function ConversationPage() {
         // next weekday. The previous number stopped existing when the seeder
         // was fixed to generate only real Colombian mobile prefixes.
         defaultPhone="+573230832180"
+        // The words a patient would send at each step of the reschedule, so the
+        // whole flow can be walked with buttons: the first group, other dates,
+        // the second group, the closing message, cancelling, choosing, confirming.
+        flow={[
+          { message: "Quiero otra fecha", label: t("chat.flow.ask") },
+          { message: "6", label: t("chat.flow.other") },
+          { message: "7", label: t("chat.flow.cancel") },
+          { message: "2", label: t("chat.flow.pickNumber") },
+          { message: "la segunda", label: t("chat.flow.pickWords") },
+          { message: "Sí, confirmo", label: t("chat.flow.confirm") },
+        ]}
         labels={{
           phone: t("chat.phone"),
           phoneHint: t("chat.phoneHint"),
           message: t("chat.message"),
+          messagePlaceholder: t("chat.messagePlaceholder"),
+          messageHint: t("chat.messageHint"),
           send: t("chat.send"),
           sending: t("chat.sending"),
           patient: t("chat.patient"),
@@ -68,6 +81,8 @@ export default async function ConversationPage() {
           escalated: t("chat.escalated"),
           nothingSent: t("chat.nothingSent"),
           examples: t("chat.examples"),
+          flowTitle: t("chat.flowTitle"),
+          flowHint: t("chat.flowHint"),
           noPatient: t("chat.noPatient"),
           resolved: t("chat.resolved"),
         }}
