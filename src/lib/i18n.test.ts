@@ -62,6 +62,16 @@ function keys(): string[] {
     "reason.clinical_concern",
     "error.title",
     "error.reference",
+    "chat.messagePlaceholder",
+    "chat.messageHint",
+    "chat.flowTitle",
+    "chat.flowHint",
+    "chat.flow.ask",
+    "chat.flow.other",
+    "chat.flow.cancel",
+    "chat.flow.pickNumber",
+    "chat.flow.pickWords",
+    "chat.flow.confirm",
   ];
 }
 
@@ -99,6 +109,8 @@ test("the English is not just the Spanish copied across", () => {
     "action.resolve",
     "pending.explainer",
     "error.title",
+    "chat.messagePlaceholder",
+    "chat.messageHint",
   ];
 
   for (const key of mustDiffer) {
