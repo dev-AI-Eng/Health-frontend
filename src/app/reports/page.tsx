@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Calculator, Info } from "lucide-react";
 
+import { BarList, GroupedBars } from "@/components/charts";
 import { LiveUpdates } from "@/components/live";
 import { ApiFailure, PageHeading } from "@/components/page";
 import {
   CancellationTable,
   DoctorTable,
   DownloadLinks,
-  FunnelGrid,
   PunctualityTable,
   RateCard,
   ReportFilters,
@@ -24,10 +24,37 @@ import {
   getReportSummary,
   getZoneReport,
 } from "@/lib/api-import";
-import { translator } from "@/lib/i18n";
+import { type CopyKey, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
 import { exportHref, type RangeQuery, resolveRange, withRange } from "@/lib/report-range";
+
+/** The funnel's steps after "scheduled", which the hero figure shows. */
+const FUNNEL_STEPS = [
+  "offered",
+  "confirmed",
+  "rescheduled",
+  "cancelled",
+  "no_show",
+  "completed",
+] as const satisfies readonly Figure[];
+
+const FIGURE_LABEL: Record<Figure, CopyKey> = {
+  offered: "reports.offered",
+  scheduled: "reports.scheduled",
+  confirmed: "reports.confirmed",
+  rescheduled: "reports.rescheduled",
+  cancelled: "reports.cancelled",
+  no_show: "reports.noShow",
+  completed: "reports.completed",
+};
+
+const RATE_LABEL: Record<string, CopyKey> = {
+  confirmation_pct: "reports.rate.confirmation",
+  cancellation_pct: "reports.rate.cancellation",
+  no_show_pct: "reports.rate.noShow",
+  compliance_pct: "reports.rate.compliance",
+};
 
 /** Rendered per request: the numbers change as staff record appointments. */
 export const dynamic = "force-dynamic";
@@ -81,6 +108,15 @@ export default async function ReportsPage({
     system: t("reports.actorSystem"),
   };
 
+  const byActor = Object.entries(
+    summary.cancellations.reduce<Record<string, number>>((totals, row) => {
+      totals[row.actor] = (totals[row.actor] ?? 0) + row.count;
+      return totals;
+    }, {}),
+  )
+    .sort((a, b) => b[1] - a[1])
+    .map(([actor, count]) => ({ key: actor, label: actorNames[actor] ?? actor, value: count }));
+
   return (
     <>
       <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
@@ -127,19 +163,30 @@ export default async function ReportsPage({
       <section className="mb-8">
         <h2 className="mb-1 text-sm font-semibold">{t("reports.funnel")}</h2>
         <p className="text-muted-foreground mb-3 text-xs">{t("reports.drillHint")}</p>
-        <FunnelGrid
-          hrefs={drill}
-          funnel={summary.funnel}
-          labels={{
-            offered: t("reports.offered"),
-            confirmed: t("reports.confirmed"),
-            rescheduled: t("reports.rescheduled"),
-            cancelled: t("reports.cancelled"),
-            no_show: t("reports.noShow"),
-            completed: t("reports.completed"),
-            scheduled: t("reports.scheduled"),
-          }}
-        />
+        <Card className="py-0">
+          <CardContent className="grid gap-6 px-5 py-5 lg:grid-cols-[14rem_1fr] lg:items-center">
+            {/* The one hero figure: every rate below is read against it. */}
+            <Link
+              href={drill.scheduled}
+              className="hover:bg-accent/40 rounded-lg p-2 transition-colors lg:border-r lg:pr-6"
+            >
+              <p className="text-muted-foreground text-xs">{t("reports.scheduled")}</p>
+              <p className="text-5xl font-semibold tracking-tight">{summary.funnel.scheduled}</p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                {range.start_date} → {range.end_date}
+              </p>
+            </Link>
+            <BarList
+              max={Math.max(summary.funnel.scheduled, ...FUNNEL_STEPS.map((k) => summary.funnel[k]))}
+              rows={FUNNEL_STEPS.map((key) => ({
+                key,
+                label: t(FIGURE_LABEL[key]),
+                value: summary.funnel[key],
+                href: drill[key],
+              }))}
+            />
+          </CardContent>
+        </Card>
       </section>
 
       <section className="mb-8">
@@ -152,7 +199,7 @@ export default async function ReportsPage({
           {Object.entries(summary.percentages).map(([name, value]) => (
             <RateCard
               key={name}
-              label={name.replace(/_pct$/, "").replace(/_/g, " ")}
+              label={RATE_LABEL[name] ? t(RATE_LABEL[name]) : name}
               value={value}
               /* The formula comes from the API, not from here: a copy in the
                  frontend is a copy that drifts from the SQL. */
@@ -167,6 +214,13 @@ export default async function ReportsPage({
         <section className="mb-8">
           <h2 className="mb-3 text-sm font-semibold">{t("reports.cancellationsBy")}</h2>
           <Card className="overflow-hidden py-0">
+            {/* Who cancelled, as bars, when more than one side did: one bar alone
+                says nothing the table does not. */}
+            {byActor.length > 1 ? (
+              <CardContent className="border-b px-5 py-5">
+                <BarList rows={byActor} />
+              </CardContent>
+            ) : null}
             <CancellationTable
               rows={summary.cancellations}
               labels={{
@@ -184,6 +238,23 @@ export default async function ReportsPage({
         <h2 className="mb-3 text-sm font-semibold">{t("reports.doctors")}</h2>
         <Card>
           <CardContent>
+            {doctors.rows.length > 0 ? (
+              <div className="mb-6 border-b pb-6">
+                <GroupedBars
+                  series={[
+                    { name: t("reports.completed"), color: "chart-2" },
+                    { name: t("reports.noShow"), color: "chart-3" },
+                    { name: t("reports.cancelled"), color: "chart-4" },
+                  ]}
+                  rows={doctors.rows.map((row) => ({
+                    key: row.doctor_id,
+                    label: row.doctor_name,
+                    sub: `${row.specialty} · ${row.scheduled} ${t("reports.scheduled").toLowerCase()}`,
+                    values: [row.completed, row.no_show, row.cancelled],
+                  }))}
+                />
+              </div>
+            ) : null}
             <DoctorTable
               report={doctors}
               labels={{

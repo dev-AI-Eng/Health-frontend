@@ -14,10 +14,10 @@
  * believe it about the doctor.
  */
 
-import Link from "next/link";
 import { AlertTriangle, Download, EyeOff, Info } from "lucide-react";
 import { cn } from "cn";
 
+import { Meter } from "@/components/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,53 +32,9 @@ import {
 import type {
   CancellationReason,
   DoctorReport,
-  Funnel,
   PunctualityRow,
   ZoneReport,
 } from "@/lib/api-import";
-
-/** A funnel step. Plain numbers, large, because they are read at a glance. */
-export function FunnelGrid({
-  funnel,
-  labels,
-  hrefs,
-}: {
-  funnel: Funnel;
-  labels: Record<keyof Funnel, string>;
-  /** Where each figure drills down to: the appointments that make it up. */
-  hrefs?: Record<keyof Funnel, string>;
-}) {
-  const order: (keyof Funnel)[] = [
-    "offered",
-    "scheduled",
-    "confirmed",
-    "rescheduled",
-    "cancelled",
-    "no_show",
-    "completed",
-  ];
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-      {order.map((key) => {
-        const card = (
-          <Card className={cn("h-full py-0", hrefs && "hover:border-primary transition-colors")}>
-            <CardContent className="px-4 py-3.5">
-              <p className="text-muted-foreground text-xs">{labels[key]}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{funnel[key]}</p>
-            </CardContent>
-          </Card>
-        );
-        return hrefs ? (
-          <Link key={key} href={hrefs[key]} className="rounded-xl focus-visible:outline-2">
-            {card}
-          </Link>
-        ) : (
-          <div key={key}>{card}</div>
-        );
-      })}
-    </div>
-  );
-}
 
 /**
  * Date range and specialty, as a plain GET form.
@@ -270,8 +226,9 @@ export function RateCard({
         {value === null ? (
           <p className="text-muted-foreground mt-1 text-sm">{noData}</p>
         ) : (
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{value}%</p>
+          <p className="mt-1 text-2xl font-semibold">{value}%</p>
         )}
+        <Meter value={value} label={label} />
         {/* Printed, not linked or tooltipped: Rev3 requires the formula on the
             report, and a tooltip is not on the report. */}
         <p className="text-muted-foreground mt-1.5 font-mono text-[0.65rem] leading-tight">

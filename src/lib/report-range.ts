@@ -28,6 +28,48 @@ export function resolveRange(query: RangeQuery, now: Date = new Date()): Resolve
   return { start_date: start, end_date: end, specialty };
 }
 
+/** The overview's presets, in days ending today. */
+export const PRESET_DAYS = [7, 30, 90] as const;
+
+/** The last `days` days ending today in Bogotá, today included. */
+export function lastDays(days: number, now: Date = new Date()): ResolvedRange {
+  return {
+    start_date: bogotaDay(new Date(now.getTime() - (days - 1) * 86_400_000)),
+    end_date: bogotaDay(now),
+  };
+}
+
+/** Today and the `days - 1` days after it, in Bogotá. */
+export function nextDays(days: number, now: Date = new Date()): ResolvedRange {
+  return {
+    start_date: bogotaDay(now),
+    end_date: bogotaDay(new Date(now.getTime() + (days - 1) * 86_400_000)),
+  };
+}
+
+/** The clinic's calendar day of a moment, as YYYY-MM-DD. */
+export function clinicDay(iso: string): string {
+  return bogotaDay(new Date(iso));
+}
+
+/** Whole days from start to end, both included. */
+export function rangeDays(range: ResolvedRange): number {
+  const ms = Date.parse(`${range.end_date}T00:00:00Z`) - Date.parse(`${range.start_date}T00:00:00Z`);
+  return Math.round(ms / 86_400_000) + 1;
+}
+
+/** The same number of days immediately before, for "vs the previous period". */
+export function previousRange(range: ResolvedRange): ResolvedRange {
+  const days = rangeDays(range);
+  const day = (iso: string, shift: number) =>
+    new Date(Date.parse(`${iso}T00:00:00Z`) + shift * 86_400_000).toISOString().slice(0, 10);
+  return {
+    start_date: day(range.start_date, -days),
+    end_date: day(range.start_date, -1),
+    specialty: range.specialty,
+  };
+}
+
 /** A query string carrying the range plus anything else, skipping empty values. */
 export function withRange(
   range: ResolvedRange,

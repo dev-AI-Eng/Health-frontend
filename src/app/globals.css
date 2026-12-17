@@ -64,12 +64,16 @@
      that reads as a consumer app. */
   --radius: 0.625rem;
 
-  /* Charts, for M4's reporting. Decided now so the palette is chosen once. */
+  /* Charts. chart-1 is the brand teal, for single-series bars and meters.
+     chart-2..5 are four categorical slots in a fixed order (blue, orange, aqua, yellow),
+     validated as a set for colour-blind separation on the card surface. Orange,
+     aqua and yellow sit below 3:1 on white, so every bar prints its value and a table
+     follows each chart. Change one and re-run the validator. */
   --chart-1: oklch(0.47 0.09 192);
-  --chart-2: oklch(0.6 0.12 165);
-  --chart-3: oklch(0.65 0.14 85);
-  --chart-4: oklch(0.58 0.15 265);
-  --chart-5: oklch(0.6 0.16 25);
+  --chart-2: #257de0;
+  --chart-3: #f47230;
+  --chart-4: #00b894;
+  --chart-5: #f2a600;
 
   --sidebar: oklch(0.99 0.002 247);
   --sidebar-foreground: oklch(0.21 0.015 252);
@@ -109,11 +113,12 @@
   --input: oklch(1 0 0 / 14%);
   --ring: oklch(0.72 0.11 188);
 
+  /* The same three hues stepped for the dark card, validated against it. */
   --chart-1: oklch(0.72 0.11 188);
-  --chart-2: oklch(0.72 0.13 165);
-  --chart-3: oklch(0.78 0.14 85);
-  --chart-4: oklch(0.7 0.15 265);
-  --chart-5: oklch(0.7 0.16 25);
+  --chart-2: #338ced;
+  --chart-3: #e76624;
+  --chart-4: #00a888;
+  --chart-5: #d28e05;
 
   --sidebar: oklch(0.195 0.013 254);
   --sidebar-foreground: oklch(0.96 0.004 247);
