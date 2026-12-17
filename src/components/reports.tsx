@@ -14,10 +14,12 @@
  * believe it about the doctor.
  */
 
-import { AlertTriangle, EyeOff, Info } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Download, EyeOff, Info } from "lucide-react";
 import { cn } from "cn";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -29,6 +31,7 @@ import {
 } from "@/components/ui/table";
 import type {
   CancellationReason,
+  DoctorReport,
   Funnel,
   PunctualityRow,
   ZoneReport,
@@ -38,9 +41,12 @@ import type {
 export function FunnelGrid({
   funnel,
   labels,
+  hrefs,
 }: {
   funnel: Funnel;
   labels: Record<keyof Funnel, string>;
+  /** Where each figure drills down to: the appointments that make it up. */
+  hrefs?: Record<keyof Funnel, string>;
 }) {
   const order: (keyof Funnel)[] = [
     "offered",
@@ -53,14 +59,188 @@ export function FunnelGrid({
   ];
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-      {order.map((key) => (
-        <Card key={key} className="py-0">
-          <CardContent className="px-4 py-3.5">
-            <p className="text-muted-foreground text-xs">{labels[key]}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{funnel[key]}</p>
-          </CardContent>
-        </Card>
+      {order.map((key) => {
+        const card = (
+          <Card className={cn("h-full py-0", hrefs && "hover:border-primary transition-colors")}>
+            <CardContent className="px-4 py-3.5">
+              <p className="text-muted-foreground text-xs">{labels[key]}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{funnel[key]}</p>
+            </CardContent>
+          </Card>
+        );
+        return hrefs ? (
+          <Link key={key} href={hrefs[key]} className="rounded-xl focus-visible:outline-2">
+            {card}
+          </Link>
+        ) : (
+          <div key={key}>{card}</div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Date range and specialty, as a plain GET form.
+ *
+ * A form rather than client state: the filters live in the URL, so a page can
+ * be bookmarked, and every drill-down and download link built from that URL
+ * carries exactly the narrowing the figures were computed with.
+ */
+export function ReportFilters({
+  from,
+  to,
+  specialty,
+  specialties,
+  hidden = {},
+  labels,
+}: {
+  from: string;
+  to: string;
+  specialty?: string;
+  specialties: string[];
+  /** Other parameters the page needs kept, such as the drilled-into figure. */
+  hidden?: Record<string, string>;
+  labels: { from: string; to: string; specialty: string; all: string; apply: string };
+}) {
+  const field = "border-input bg-background h-9 rounded-md border px-3 text-sm";
+  return (
+    <form method="get" className="mb-6 flex flex-wrap items-end gap-3">
+      {Object.entries(hidden).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
       ))}
+      <label className="grid gap-1 text-xs font-medium">
+        {labels.from}
+        <input type="date" name="from" defaultValue={from} className={field} required />
+      </label>
+      <label className="grid gap-1 text-xs font-medium">
+        {labels.to}
+        <input type="date" name="to" defaultValue={to} className={field} required />
+      </label>
+      <label className="grid gap-1 text-xs font-medium">
+        {labels.specialty}
+        <select name="specialty" defaultValue={specialty ?? ""} className={field}>
+          <option value="">{labels.all}</option>
+          {specialties.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button type="submit" size="sm" className="h-9">
+        {labels.apply}
+      </Button>
+    </form>
+  );
+}
+
+/** Links that download a report file. Plain anchors: the browser saves the file. */
+export function DownloadLinks({
+  label,
+  links,
+}: {
+  label: string;
+  links: { href: string; format: string }[];
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-muted-foreground text-xs">{label}</span>
+      {links.map((link) => (
+        <Button key={link.format} asChild variant="outline" size="sm">
+          <a href={link.href} download>
+            <Download />
+            {link.format.toUpperCase()}
+          </a>
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+const SIDES = ["patient", "doctor", "clinic", "unstated"] as const;
+
+/**
+ * The doctor report: what each doctor was booked for, what happened, who
+ * cancelled, and days scheduled against days worked.
+ */
+export function DoctorTable({
+  report,
+  labels,
+}: {
+  report: DoctorReport;
+  labels: {
+    doctor: string;
+    specialty: string;
+    scheduled: string;
+    completed: string;
+    noShow: string;
+    cancelledBy: string;
+    sides: Record<(typeof SIDES)[number], string>;
+    daysScheduled: string;
+    daysWorked: string;
+    noData: string;
+  };
+}) {
+  if (report.rows.length === 0) {
+    return <p className="text-muted-foreground text-sm">{labels.noData}</p>;
+  }
+  return (
+    <div>
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead rowSpan={2}>{labels.doctor}</TableHead>
+              <TableHead rowSpan={2}>{labels.specialty}</TableHead>
+              <TableHead rowSpan={2} className="text-right">{labels.scheduled}</TableHead>
+              <TableHead rowSpan={2} className="text-right">{labels.completed}</TableHead>
+              <TableHead rowSpan={2} className="text-right">{labels.noShow}</TableHead>
+              <TableHead colSpan={SIDES.length} className="text-center">
+                {labels.cancelledBy}
+              </TableHead>
+              <TableHead rowSpan={2} className="text-right">{labels.daysScheduled}</TableHead>
+              <TableHead rowSpan={2} className="text-right">{labels.daysWorked}</TableHead>
+            </TableRow>
+            <TableRow className="hover:bg-transparent">
+              {SIDES.map((side) => (
+                <TableHead key={side} className="text-right text-xs">
+                  {labels.sides[side]}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {report.rows.map((row) => (
+              <TableRow key={row.doctor_id}>
+                <TableCell className="font-medium">{row.doctor_name}</TableCell>
+                <TableCell>{row.specialty}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.scheduled}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.completed}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.no_show}</TableCell>
+                {SIDES.map((side) => (
+                  <TableCell key={side} className="text-right tabular-nums">
+                    {row.cancelled_by[side] ?? 0}
+                  </TableCell>
+                ))}
+                <TableCell className="text-right tabular-nums">{row.days_scheduled}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.days_worked}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      {/* The definitions come from the API, as the rate formulas do. */}
+      <dl className="text-muted-foreground mt-3 grid gap-1 text-xs">
+        {Object.entries(report.formulas).map(([name, text]) => (
+          <div key={name} className="flex gap-2">
+            <dt className="font-medium">
+              {name === "days_scheduled" ? labels.daysScheduled : labels.daysWorked}:
+            </dt>
+            <dd className="font-mono">{text}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

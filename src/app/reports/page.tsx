@@ -1,19 +1,33 @@
-import { Info } from "lucide-react";
+import Link from "next/link";
+import { Calculator, Info } from "lucide-react";
 
 import { LiveUpdates } from "@/components/live";
 import { ApiFailure, PageHeading } from "@/components/page";
 import {
   CancellationTable,
+  DoctorTable,
+  DownloadLinks,
   FunnelGrid,
   PunctualityTable,
   RateCard,
+  ReportFilters,
   ZoneTable,
 } from "@/components/reports";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getPunctuality, getReportSummary, getZoneReport } from "@/lib/api-import";
+import { listDoctors } from "@/lib/api";
+import {
+  FIGURES,
+  type Figure,
+  getDoctorReport,
+  getPunctuality,
+  getReportSummary,
+  getZoneReport,
+} from "@/lib/api-import";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
+import { exportHref, type RangeQuery, resolveRange, withRange } from "@/lib/report-range";
 
 /** Rendered per request: the numbers change as staff record appointments. */
 export const dynamic = "force-dynamic";
@@ -32,26 +46,34 @@ export const dynamic = "force-dynamic";
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string }>;
+  searchParams: Promise<RangeQuery>;
 }) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
 
-  const range = { start_date: query.from, end_date: query.to };
+  const range = resolveRange(query);
 
   const result = await load("reports", async (clinic) => {
-    const [summary, zones, punctuality] = await Promise.all([
+    const [summary, zones, punctuality, doctors, roster] = await Promise.all([
       getReportSummary(clinic.id, range),
       getZoneReport(clinic.id, range),
       getPunctuality(clinic.id, range),
+      getDoctorReport(clinic.id, range),
+      listDoctors(clinic.id, { limit: 200 }),
     ]);
-    return { summary, zones, punctuality };
+    return { summary, zones, punctuality, doctors, roster };
   });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { summary, zones, punctuality } = result.data;
+  const { summary, zones, punctuality, doctors, roster } = result.data;
+  const specialties = [...new Set(roster.items.map((d) => d.specialty))].sort((a, b) =>
+    a.localeCompare(b, "es"),
+  );
+  const drill = Object.fromEntries(
+    FIGURES.map((figure) => [figure, `/reports/appointments?${withRange(range, { figure })}`]),
+  ) as Record<Figure, string>;
 
   const actorNames: Record<string, string> = {
     patient: t("reports.actorPatient"),
@@ -72,9 +94,41 @@ export default async function ReportsPage({
         />
       </div>
 
+      <ReportFilters
+        from={range.start_date}
+        to={range.end_date}
+        specialty={range.specialty}
+        specialties={specialties}
+        labels={{
+          from: t("range.from"),
+          to: t("range.to"),
+          specialty: t("range.specialty"),
+          all: t("range.allSpecialties"),
+          apply: t("range.apply"),
+        }}
+      />
+
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+        <DownloadLinks
+          label={t("reports.download")}
+          links={["xlsx", "pdf"].map((format) => ({
+            format,
+            href: exportHref("summary", format, range),
+          }))}
+        />
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/reports/roi?${withRange(range)}`}>
+            <Calculator />
+            {t("reports.openRoi")}
+          </Link>
+        </Button>
+      </div>
+
       <section className="mb-8">
-        <h2 className="mb-3 text-sm font-semibold">{t("reports.funnel")}</h2>
+        <h2 className="mb-1 text-sm font-semibold">{t("reports.funnel")}</h2>
+        <p className="text-muted-foreground mb-3 text-xs">{t("reports.drillHint")}</p>
         <FunnelGrid
+          hrefs={drill}
           funnel={summary.funnel}
           labels={{
             offered: t("reports.offered"),
@@ -125,6 +179,34 @@ export default async function ReportsPage({
           </Card>
         </section>
       ) : null}
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-sm font-semibold">{t("reports.doctors")}</h2>
+        <Card>
+          <CardContent>
+            <DoctorTable
+              report={doctors}
+              labels={{
+                doctor: t("nav.doctors"),
+                specialty: t("range.specialty"),
+                scheduled: t("reports.scheduled"),
+                completed: t("reports.completed"),
+                noShow: t("reports.noShow"),
+                cancelledBy: t("reports.cancelledBy"),
+                sides: {
+                  patient: t("reports.side.patient"),
+                  doctor: t("reports.side.doctor"),
+                  clinic: t("reports.side.clinic"),
+                  unstated: t("reports.side.unstated"),
+                },
+                daysScheduled: t("reports.daysScheduled"),
+                daysWorked: t("reports.daysWorked"),
+                noData: t("reports.noData"),
+              }}
+            />
+          </CardContent>
+        </Card>
+      </section>
 
       <section className="mb-8">
         <h2 className="mb-3 text-sm font-semibold">{t("reports.zones")}</h2>

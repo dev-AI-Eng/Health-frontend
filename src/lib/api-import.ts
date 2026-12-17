@@ -671,8 +671,103 @@ export type ReportRange = {
   end_date?: string;
   doctor_id?: string;
   location_id?: string;
+  /** The doctor's specialty as the clinic writes it ("Pediatría"). */
+  specialty?: string;
   [key: string]: string | number | undefined;
 };
+
+/** The summary figures a manager can drill into. */
+export const FIGURES = [
+  "offered",
+  "scheduled",
+  "confirmed",
+  "rescheduled",
+  "cancelled",
+  "no_show",
+  "completed",
+] as const;
+export type Figure = (typeof FIGURES)[number];
+
+/** One line behind a summary figure. Identifiers arrive masked (ADR-13). */
+export interface DetailRow {
+  appointment_id: string;
+  starts_at: string;
+  status: string;
+  doctor_name: string;
+  /** Null when the patient was deleted since: the line stays, the person does not. */
+  patient_id: string | null;
+  patient_name: string | null;
+  document_type: string | null;
+  document_number_masked: string | null;
+  phone_masked: string | null;
+  email_masked: string | null;
+  event: string | null;
+  occurred_at: string | null;
+  actor: string | null;
+  channel: string | null;
+  reason: string | null;
+  cancelled_by: string | null;
+}
+
+/** `total` equals the summary's figure for the same filters. */
+export interface DetailPage {
+  figure: Figure;
+  total: number;
+  rows: DetailRow[];
+}
+
+export interface DoctorRow {
+  doctor_id: string;
+  doctor_name: string;
+  specialty: string;
+  scheduled: number;
+  completed: number;
+  no_show: number;
+  cancelled: number;
+  /** patient, doctor, clinic and unstated. */
+  cancelled_by: Record<string, number>;
+  days_scheduled: number;
+  days_worked: number;
+}
+
+export interface DoctorReport {
+  rows: DoctorRow[];
+  formulas: Record<string, string>;
+}
+
+/** Every component of the ROI, so the screen can show how it was reached. */
+export interface Roi {
+  days: number;
+  consultation_price: number;
+  monthly_cost: number;
+  baseline_no_show_pct: number | null;
+  rescheduled_by_agent: number;
+  confirmed_by_agent: number;
+  attended_or_missed: number;
+  no_shows: number;
+  no_shows_avoided: number;
+  value: number;
+  cost: number;
+  roi_pct: number | null;
+  formulas: Record<string, string>;
+}
+
+export const getReportDetail = (
+  clinicId: string,
+  range: ReportRange & { figure: Figure; limit?: number; offset?: number },
+) => get<DetailPage>("/review/reports/appointments", { clinicId, params: range });
+
+export const getDoctorReport = (clinicId: string, range: ReportRange = {}) =>
+  get<DoctorReport>("/review/reports/doctors", { clinicId, params: range });
+
+export const getRoi = (
+  clinicId: string,
+  range: ReportRange & {
+    consultation_price: number;
+    monthly_cost: number;
+    baseline_no_show_pct?: number;
+  },
+) => get<Roi>("/review/reports/roi", { clinicId, params: range });
 
 export const getReportSummary = (clinicId: string, range: ReportRange = {}) =>
   get<ReportSummary>("/review/reports/summary", { clinicId, params: range });
