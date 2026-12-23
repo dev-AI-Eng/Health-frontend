@@ -34,6 +34,8 @@ const REASONS = [
   "clinical_concern",
   "evaluator_exhausted",
   "patient_asked_for_a_human",
+  "no_response",
+  "no_valid_answer",
 ] as const;
 
 function reasonLabel(reason: string, t: T): string {

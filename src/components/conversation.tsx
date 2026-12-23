@@ -34,6 +34,8 @@ export interface ChatLabels {
   messagePlaceholder: string;
   messageHint: string;
   send: string;
+  sendClinic: string;
+  sendClinicHint: string;
   sending: string;
   patient: string;
   intent: string;
@@ -77,11 +79,14 @@ type Outcome = { turn: ConversationTurn } | { error: string } | null;
 
 export function ConversationSimulator({
   action,
+  clinicAction,
   labels,
   defaultPhone,
   flow,
 }: {
   action: (form: FormData) => Promise<ActionResult & { turn?: ConversationTurn }>;
+  /** Sends the message the clinic opens the conversation with. */
+  clinicAction: (form: FormData) => Promise<ActionResult & { turn?: ConversationTurn }>;
   labels: ChatLabels;
   defaultPhone: string;
   flow: readonly FlowStep[];
@@ -91,9 +96,9 @@ export function ConversationSimulator({
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [pending, start] = useTransition();
 
-  function submit(formData: FormData) {
+  function submit(formData: FormData, send = action) {
     start(async () => {
-      const result = await action(formData);
+      const result = await send(formData);
       setOutcome(result.ok && result.turn ? { turn: result.turn } : { error: result.message });
     });
   }
@@ -102,7 +107,7 @@ export function ConversationSimulator({
     <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <Card className="h-fit">
         <CardContent>
-          <form action={submit} className="grid gap-4">
+          <form action={(formData) => submit(formData)} className="grid gap-4">
             <div className="grid gap-1.5">
               <Label htmlFor="sender_phone">{labels.phone}</Label>
               <Input
@@ -117,6 +122,21 @@ export function ConversationSimulator({
               />
               <p id="sender_phone_hint" className="text-muted-foreground text-xs">
                 {labels.phoneHint}
+              </p>
+            </div>
+
+            <div className="grid gap-1.5">
+              <Button
+                type="submit"
+                variant="outline"
+                formAction={(formData) => submit(formData, clinicAction)}
+                disabled={pending}
+                aria-describedby="send_clinic_hint"
+              >
+                {labels.sendClinic}
+              </Button>
+              <p id="send_clinic_hint" className="text-muted-foreground text-xs">
+                {labels.sendClinicHint}
               </p>
             </div>
 

@@ -285,6 +285,8 @@ export interface Summary {
   real_patient_data_allowed: boolean;
   row_counts: Record<string, number>;
   appointments_by_status: Record<string, number>;
+  /** Clinic settings patient messages need and the clinic has not set. */
+  missing_setup?: string[];
 }
 
 /** A page of results. Every list route answers in this envelope. */

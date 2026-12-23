@@ -2,7 +2,7 @@ import { Info } from "lucide-react";
 
 import { ConversationSimulator } from "@/components/conversation";
 import { ApiFailure, PageHeading } from "@/components/page";
-import { simulateTurn } from "@/lib/actions";
+import { simulateClinicMessage, simulateTurn } from "@/lib/actions";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -40,6 +40,7 @@ export default async function ConversationPage() {
 
       <ConversationSimulator
         action={simulateTurn}
+        clinicAction={simulateClinicMessage}
         // Fernando Ocampo Díaz in the seeded data. The seeder's random
         // generator has a fixed seed, so every install creates him with this
         // number, his own binding, WhatsApp consent and an appointment on the
@@ -48,7 +49,7 @@ export default async function ConversationPage() {
         defaultPhone="+573230832180"
         // The words a patient would send at each step of the reschedule, so the
         // whole flow can be walked with buttons: the first group, other dates,
-        // the second group, the closing message, cancelling, choosing, confirming.
+        // the second group, cancelling, choosing, confirming.
         flow={[
           { message: "Quiero otra fecha", label: t("chat.flow.ask") },
           { message: "6", label: t("chat.flow.other") },
@@ -64,6 +65,8 @@ export default async function ConversationPage() {
           messagePlaceholder: t("chat.messagePlaceholder"),
           messageHint: t("chat.messageHint"),
           send: t("chat.send"),
+          sendClinic: t("chat.sendClinic"),
+          sendClinicHint: t("chat.sendClinicHint"),
           sending: t("chat.sending"),
           patient: t("chat.patient"),
           intent: t("chat.intent"),

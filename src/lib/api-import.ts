@@ -568,6 +568,14 @@ export const runConversationTurn = (
   body: { sender_phone: string; text: string },
 ) => post<ConversationTurn>("/review/conversation/turn", { clinicId, body });
 
+/**
+ * Send the message the clinic would send this patient now: the first message
+ * until it has gone out, then the reminder. It opens the conversation the next
+ * turns answer.
+ */
+export const sendClinicMessage = (clinicId: string, body: { sender_phone: string }) =>
+  post<ConversationTurn>("/review/conversation/reminder", { clinicId, body });
+
 // =============================== M4: management reporting
 
 /** One cancellation reason, split by who cancelled. */

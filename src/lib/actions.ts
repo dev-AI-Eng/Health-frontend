@@ -31,6 +31,7 @@ import {
   correctRow,
   findSlots,
   runConversationTurn,
+  sendClinicMessage,
   type ConversationTurn,
   type Slot,
 } from "@/lib/api-import";
@@ -379,5 +380,20 @@ export async function simulateTurn(
     return { ok: true, message: "", turn };
   } catch (error) {
     return failure(error, "No se pudo procesar el mensaje.");
+  }
+}
+
+/** The message the clinic starts the conversation with, for the simulator. */
+export async function simulateClinicMessage(
+  form: FormData,
+): Promise<ActionResult & { turn?: ConversationTurn }> {
+  try {
+    const clinic = await currentClinic();
+    const turn = await sendClinicMessage(clinic.id, {
+      sender_phone: required(form, "sender_phone", "el número"),
+    });
+    return { ok: true, message: "", turn };
+  } catch (error) {
+    return failure(error, "No se pudo enviar el mensaje de la clínica.");
   }
 }

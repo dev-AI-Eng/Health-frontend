@@ -70,21 +70,23 @@ test.describe("the conversation simulator", () => {
   test("an offer shows other dates and cancel as numbered options", async ({ page }) => {
     await sendTurn(page, "Quiero otra fecha");
 
-    // A patient's two rounds last a day, so on a database used before this
-    // patient may already be past them and get the closing message instead of a
-    // list. Either way the screen shows what the client asked to see: the
-    // options as numbered lines in the list, not only words in its last sentence.
-    const cancel = page.getByText(/7\. Cancelar la cita/);
-    const closing = page.getByText(/No hay más citas disponibles por este medio/);
-    await expect(cancel.or(closing).first()).toBeVisible();
-    if ((await cancel.count()) > 0) {
-      await expect(
-        page.getByText(/6\. (Quiero otras fechas|Ninguna de estas fechas)/).first(),
-      ).toBeVisible();
-      await expect(
-        page.getByText(/Responda con el número de la opción que prefiera/).first(),
-      ).toBeVisible();
-    }
+    // A patient's two groups last a day, so on a database used before, this
+    // patient may already be on the second one, where cancelling is 6.
+    await expect(
+      page
+        .getByText(/6\. Otras fechas disponibles\s+7\. Cancelar la cita|6\. Cancelar la cita/)
+        .first(),
+    ).toBeVisible();
+  });
+
+  test("the clinic's own message opens the conversation", async ({ page }) => {
+    await page.goto("/conversation");
+    await page.getByRole("button", { name: "Enviar el mensaje de la clínica" }).click();
+
+    // The first message, or the reminder on a database where it already went out.
+    await expect(
+      page.getByText(/3 - Deseo reprogramar mi cita|2 - Cancelo mi cita/).first(),
+    ).toBeVisible();
   });
 
   test("each field's hint is read out with the field, not only shown beside it", async ({

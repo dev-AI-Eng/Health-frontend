@@ -69,6 +69,14 @@ const COPY = {
   // ----------------------------------------------------------------- overview
   "overview.subtitle": ["Resumen de la clínica", "Clinic overview"],
   "overview.syntheticTitle": ["Modo de datos sintéticos.", "Synthetic data mode."],
+  "overview.noPhoneTitle": [
+    "Falta el teléfono público de la clínica.",
+    "The clinic's public phone is missing.",
+  ],
+  "overview.noPhoneBody": [
+    "Sin él no se envía el primer mensaje ni los recordatorios a ningún paciente, porque todos lo incluyen.",
+    "Without it no first message or reminder goes to any patient, because every one of them includes it.",
+  ],
   "overview.syntheticBody": [
     "Ningún dato real de paciente puede entrar al sistema mientras esté activo.",
     "No real patient data can enter the system while this is on.",
@@ -270,6 +278,8 @@ const COPY = {
     "El paciente pidió hablar con alguien",
     "The patient asked for a person",
   ],
+  "reason.no_response": ["No respondió a los mensajes", "Did not reply to the messages"],
+  "reason.no_valid_answer": ["No eligió ninguna opción", "Did not choose any option"],
 
   // --------------------------------------------------- the shell and session
   "shell.clinic": ["Clínica", "Clinic"],
@@ -589,13 +599,13 @@ const COPY = {
     "Type the option number: a date, other dates or cancel",
   ],
   "chat.messageHint": [
-    "Para responder a una oferta, el paciente escribe el número de la opción: 1 a 5 son las fechas, 6 pide otras fechas y 7 cancela la cita. También se entiende «la segunda», «otras fechas» o «cancelar».",
-    "To answer an offer, the patient types the option number: 1 to 5 are the dates, 6 asks for other dates and 7 cancels the appointment. Words such as \"la segunda\", \"otras fechas\" or \"cancelar\" are understood too.",
+    "Para responder a una oferta, el paciente escribe el número de la opción: 1 a 5 son las fechas, 6 pide otras fechas y 7 cancela la cita (en el segundo grupo, 6 cancela). También se entiende «la segunda», «otras fechas» o «cancelar».",
+    "To answer an offer, the patient types the option number: 1 to 5 are the dates, 6 asks for other dates and 7 cancels the appointment (in the second group, 6 cancels). Words such as \"la segunda\", \"otras fechas\" or \"cancelar\" are understood too.",
   ],
   "chat.flowTitle": ["Reprogramación paso a paso", "Reschedule step by step"],
   "chat.flowHint": [
-    "Cada botón escribe el mensaje de un paso. Envíelos en orden con el mismo paciente: pedir fechas (primer grupo de 5), otras fechas (segundo grupo), otras fechas otra vez (mensaje de cierre). Elegir una fecha reprograma la cita y 7 la cancela.",
-    "Each button writes the message for one step. Send them in order with the same patient: ask for dates (first group of 5), other dates (second group), other dates again (closing message). Choosing a date reschedules the appointment and 7 cancels it.",
+    "Cada botón escribe el mensaje de un paso. Envíelos en orden con el mismo paciente: pedir fechas (primer grupo de 5) y otras fechas (segundo grupo). Elegir una fecha reprograma la cita. El segundo grupo ya no ofrece otras fechas: ahí 6 cancela la cita.",
+    "Each button writes the message for one step. Send them in order with the same patient: ask for dates (first group of 5) and other dates (second group). Choosing a date reschedules the appointment. The second group offers no other dates: there, 6 cancels the appointment.",
   ],
   "chat.flow.ask": ["Pedir fechas", "Ask for dates"],
   "chat.flow.other": ["6 · Otras fechas", "6 · Other dates"],
@@ -604,6 +614,11 @@ const COPY = {
   "chat.flow.pickWords": ["«la segunda» · en palabras", "\"la segunda\" · in words"],
   "chat.flow.confirm": ["Confirmar la cita", "Confirm the appointment"],
   "chat.send": ["Enviar", "Send"],
+  "chat.sendClinic": ["Enviar el mensaje de la clínica", "Send the clinic's message"],
+  "chat.sendClinicHint": [
+    "Abre la conversación como en WhatsApp: primero el mensaje inicial de la cita y, si ya se envió, el recordatorio.",
+    "Opens the conversation as on WhatsApp: the appointment's first message and, once that has gone out, the reminder.",
+  ],
   "chat.sending": ["Procesando…", "Processing…"],
   "chat.patient": ["Paciente", "Patient"],
   "chat.clinic": ["Clínica", "Clinic"],
@@ -627,8 +642,8 @@ const COPY = {
   "chat.noFacts": ["Ningún dato verificado todavía.", "No verified facts yet."],
   "chat.escalated": ["Escalado a una persona", "Escalated to a person"],
   "chat.nothingSent": [
-    "No se envió nada. Esto solo ocurre por un error de enrutamiento.",
-    "Nothing was sent. This only happens through a routing bug.",
+    "No se envió nada. El paciente no tiene una cita por avisar, no se identificó o pidió no recibir mensajes.",
+    "Nothing was sent. The patient has no appointment to be told about, was not identified, or asked for no messages.",
   ],
   "chat.examples": ["Ejemplos", "Examples"],
   "chat.noPatient": ["Número no reconocido", "Number not recognised"],

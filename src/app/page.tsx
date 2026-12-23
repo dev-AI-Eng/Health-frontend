@@ -247,6 +247,19 @@ export default async function OverviewPage({
         </p>
       ) : null}
 
+      {/* Every patient message includes the clinic's phone, so without it the gate refuses
+          them all; nothing else would tell staff why no patient is being written to. */}
+      {summary.missing_setup?.includes("public_phone_e164") ? (
+        <p
+          role="alert"
+          className="mb-5 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-2 text-sm dark:border-rose-900/60 dark:bg-rose-950/25"
+        >
+          <PhoneCall className="size-4 shrink-0 text-rose-700 dark:text-rose-300" />
+          <span className="font-medium">{t("overview.noPhoneTitle")}</span>
+          <span className="text-muted-foreground">{t("overview.noPhoneBody")}</span>
+        </p>
+      ) : null}
+
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <nav className="bg-muted inline-flex rounded-lg p-1">
           {PRESET_DAYS.map((n) => (
