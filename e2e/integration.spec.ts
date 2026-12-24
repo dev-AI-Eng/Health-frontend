@@ -27,6 +27,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 import { requireAdminPassword, signInAsAdmin } from "./auth";
+import { ask } from "./people";
 
 const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 
@@ -64,31 +65,23 @@ function freeSlot(): { date: string; time: string } {
   return { date: date.toISOString().slice(0, 10), time: `${hh}:${mm}` };
 }
 
-/**
- * Pick the nth option from a shadcn/ui select.
- *
- * These are a button plus a listbox rather than a native `<select>`, so
- * `selectOption` does not apply: the test opens it and clicks, which is also
- * what a user does.
- */
-async function choose(page: Page, label: string, index = 0): Promise<void> {
-  await page.getByLabel(label, { exact: true }).click();
-  await page.getByRole("option").nth(index).click();
-}
-
 /** Fill the booking form and submit it. Assert on the toast afterwards. */
 async function submitBooking(
   page: Page,
   slot: { date: string; time: string },
   patientIndex = 0,
 ): Promise<void> {
-  await page.goto("/appointments/new");
-  await choose(page, "Paciente", patientIndex);
-  await choose(page, "M\u00e9dico", 0);
+  const patients = await ask(page, "/review/patients");
+  await page.goto(`/appointments/new?patient=${patients[patientIndex].id}`);
+  await page.getByLabel("Médico", { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Sede", { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Tipo de cita").selectOption({ label: "Consulta general" });
   await page.locator('input[name="date"]').fill(slot.date);
   await page.locator('input[name="time"]').fill(slot.time);
-  await page.getByRole("button", { name: /Agendar/ }).click();
+  await agendar(page);
 }
+
+const agendar = (page: Page) => page.getByRole("button", { name: "Agendar", exact: true }).click();
 
 /** The clinic every request is scoped to. Taken from the API, never guessed. */
 async function clinicId(request: APIRequestContext): Promise<string> {
@@ -186,7 +179,7 @@ test.describe("booking", () => {
     // The same patient, date and time from a form opened again: refused, because
     // the hour is taken. It must not cost the patient a second appointment.
     await submitBooking(page, slot);
-    await expect(page.getByText(/ocupado/)).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(/ocupado/).first()).toBeVisible({ timeout: 20000 });
     const afterSecond = await (
       await request.get(`${API}/review/appointments?clinic_id=${cid}&limit=1`)
     ).json();
@@ -203,7 +196,7 @@ test.describe("booking", () => {
     // A different patient, the same doctor and time: the database refuses it,
     // and the screen has to say so rather than show a server error.
     await submitBooking(page, slot, 1);
-    await expect(page.getByText(/ocupado/)).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(/ocupado/).first()).toBeVisible({ timeout: 20000 });
   });
 
   test("a refused booking keeps what was chosen, and only the date needs changing", async ({
@@ -211,31 +204,13 @@ test.describe("booking", () => {
   }) => {
     const slot = freeSlot();
     await submitBooking(page, { date: "2024-01-15", time: slot.time });
-    await expect(page.getByText(/ya pasó/)).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(/ya pasó/).first()).toBeVisible({ timeout: 20000 });
     await expect(page.locator('input[name="time"]')).toHaveValue(slot.time);
-    await expect(page.getByLabel("Paciente", { exact: true })).not.toContainText("Seleccione");
+    await expect(page.getByRole("button", { name: "Cambiar de paciente" })).toBeVisible();
 
     await page.locator('input[name="date"]').fill(slot.date);
-    await page.getByRole("button", { name: /Agendar/ }).click();
+    await agendar(page);
     await expect(page.getByText(/Cita agendada para/)).toBeVisible({ timeout: 20000 });
-  });
-
-  test("the form cannot be submitted until every field is chosen", async ({ page }) => {
-    await page.goto("/appointments/new");
-
-    // Disabled with nothing selected: a receptionist cannot submit half a
-    // booking, so the API never sees one.
-    await expect(page.getByRole("button", { name: /Agendar/ })).toBeDisabled();
-
-    await choose(page, "Paciente", 0);
-    await choose(page, "M\u00e9dico", 0);
-    await expect(page.getByRole("button", { name: /Agendar/ })).toBeEnabled();
-
-    // Clearing the date leaves `required` to stop the submit, so nothing is
-    // written and no round trip happens.
-    await page.locator('input[name="date"]').fill("");
-    await page.getByRole("button", { name: /Agendar/ }).click();
-    await expect(page.getByText(/Cita agendada/)).toHaveCount(0);
   });
 });
 

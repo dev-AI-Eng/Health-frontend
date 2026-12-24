@@ -399,7 +399,16 @@ export const listDoctors = (clinicId: string, params?: { limit?: number; offset?
 
 export const listAppointments = (
   clinicId: string,
-  params?: { limit?: number; offset?: number; status?: string; patient_id?: string },
+  params?: {
+    limit?: number;
+    offset?: number;
+    status?: string;
+    patient_id?: string;
+    doctor_id?: string;
+    /** Bogotá calendar days, both included. */
+    date_from?: string;
+    date_to?: string;
+  },
 ) => get<Page<Appointment>>("/review/appointments", { clinicId, params });
 
 // ------------------------------------------------- reference data for booking

@@ -4,39 +4,13 @@
  * is that the screens keep them.
  */
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { requireAdminPassword, signInAsAdmin } from "./auth";
-
-const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
-
-type Row = Record<string, string>;
-
-async function ask(page: Page, path: string, limit = 100): Promise<Row[]> {
-  const clinics = await (await page.request.get(`${API}/review/clinics`)).json();
-  const answer = await page.request.get(`${API}${path}?clinic_id=${clinics[0].id}&limit=${limit}`);
-  return (await answer.json()).items;
-}
-
-const fullName = (patient: Row) => `${patient.given_names} ${patient.family_names}`;
-
-/** Somebody whose whole name is only theirs, so that the search finds one person. */
-async function somebody(page: Page): Promise<Row> {
-  const people = await ask(page, "/review/patients", 200);
-  const names = people.map(fullName);
-  const one = people.find((person) => names.filter((name) => name === fullName(person)).length === 1);
-  if (!one) throw new Error("no patient with a name of their own");
-  return one;
-}
-
-async function search(page: Page, patient: Row): Promise<void> {
-  await page.getByLabel("Nombre", { exact: true }).fill(fullName(patient));
-  await page.getByRole("button", { name: "Buscar", exact: true }).click();
-}
+import { ask, fullName, search, somebody } from "./people";
 
 for (const [path, admin] of [
   ["/appointments", false],
-  ["/appointments/new", false],
   ["/escalations", false],
   ["/follow-up", false],
   ["/handsets", true],
@@ -62,8 +36,8 @@ for (const [path, admin] of [
 }
 
 test("the appointments of the patient found are only theirs", async ({ page }) => {
-  const [visit] = await ask(page, "/review/appointments", 1);
-  await page.goto(`/appointments?patient=${visit.patient_id}`);
+  const [visit] = await ask(page, "/review/appointments", { limit: "1" });
+  await page.goto(`/appointments?from=2020-01-01&patient=${visit.patient_id}`);
   const names = await page.locator("tbody tr td:nth-child(2)").allTextContents();
   expect(names.length).toBeGreaterThan(0);
   expect(new Set(names)).toEqual(new Set([visit.patient_name]));
@@ -80,7 +54,9 @@ test("the patient found is already chosen in a new appointment", async ({ page }
   const patient = await somebody(page);
   await page.goto("/appointments/new");
   await search(page, patient);
-  await expect(page.getByLabel("Paciente", { exact: true })).toContainText(fullName(patient));
+  await expect(page.getByRole("button", { name: "Cambiar de paciente" })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText(fullName(patient));
+  await expect(page).toHaveURL(/\/appointments\/new$/);
 });
 
 test("a patient is found by part of the name, without accents", async ({ page }) => {

@@ -4,6 +4,7 @@ import { cn } from "cn";
 
 import { LiveUpdates } from "@/components/live";
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { pageOf, Pager } from "@/components/pager";
 import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,10 +41,12 @@ export const dynamic = "force-dynamic";
  * name to know who they are calling; the number comes from the patient's own
  * record, where unmasking is audited as a disclosure (ADR-13).
  */
+const SIZE = 50;
+
 export default async function FollowUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ response?: string; from?: string; to?: string; patient?: string }>;
+  searchParams: Promise<{ response?: string; from?: string; to?: string; patient?: string; page?: string }>;
 }) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
@@ -53,6 +56,7 @@ export default async function FollowUpPage({
   const from = query.from || ahead.start_date;
   const to = query.to || ahead.end_date;
 
+  const number = pageOf(query.page);
   const result = await load("follow-up", async (clinic) => {
     const [rows, patient] = await Promise.all([
       getFollowUp(clinic.id, {
@@ -62,17 +66,19 @@ export default async function FollowUpPage({
         // reason a receptionist opens this screen.
         response: selected === "all" ? undefined : selected,
         patient_id: query.patient,
-        limit: 200,
+        // One more than a page shows, which is how it is known that another follows.
+        limit: SIZE + 1,
+        offset: (number - 1) * SIZE,
       }),
       query.patient ? getPatient(clinic.id, query.patient) : null,
     ]);
-    return { rows, patient };
+    return { rows: rows.slice(0, SIZE), more: rows.length > SIZE, patient };
   });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { rows, patient } = result.data;
+  const { rows, more, patient } = result.data;
   const only = query.patient ? `&patient=${query.patient}` : "";
 
   const FILTERS = [
@@ -218,6 +224,14 @@ export default async function FollowUpPage({
           </div>
         )}
       </Card>
+      <Pager
+        page={number}
+        size={SIZE}
+        more={more}
+        path="/follow-up"
+        query={{ response: selected, from, to, patient: query.patient }}
+        locale={locale}
+      />
     </>
   );
 }

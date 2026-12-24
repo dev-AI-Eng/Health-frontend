@@ -3,7 +3,9 @@ import { CalendarDays, CalendarPlus } from "lucide-react";
 
 import { ApiFailure, Empty, PageHeading, StatusBadge } from "@/components/page";
 import { ConfirmAction, RescheduleDialog } from "@/components/forms";
+import { SelectField, TextField } from "@/components/fields";
 import { LiveUpdates } from "@/components/live";
+import { pageOf, Pager } from "@/components/pager";
 import { PatientFilter } from "@/components/patients";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,11 +18,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cancel, confirm, reschedule } from "@/lib/actions";
-import { listAppointments } from "@/lib/api";
+import { listAppointments, listDoctors } from "@/lib/api";
 import { getPatient } from "@/lib/api-import";
-import { intlLocale, translator } from "@/lib/i18n";
+import { type CopyKey, intlLocale, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
+import { dayPart } from "@/lib/when";
 
 /** Rendered per request: the diary changes as staff book and cancel. */
 export const dynamic = "force-dynamic";
@@ -43,25 +46,43 @@ const TIME_PART = new Intl.DateTimeFormat("en-GB", {
   hour12: false,
 });
 
+const SIZE = 50;
+const STATUSES = ["hold", "scheduled", "confirmed", "checked_in", "completed", "no_show", "cancelled", "rescheduled"];
+
 export default async function AppointmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ patient?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; doctor?: string; status?: string; patient?: string; page?: string }>;
 }) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
+  // From today unless asked: what already happened is behind the filter, not on top of it.
+  const from = query.from ?? dayPart(new Date());
+  const number = pageOf(query.page);
+
   const result = await load("appointments", async (clinic) => {
-    const [page, patient] = await Promise.all([
-      listAppointments(clinic.id, { limit: 50, patient_id: query.patient }),
+    const [page, doctors, patient] = await Promise.all([
+      listAppointments(clinic.id, {
+        limit: SIZE,
+        offset: (number - 1) * SIZE,
+        date_from: from || undefined,
+        date_to: query.to || undefined,
+        doctor_id: query.doctor || undefined,
+        status: query.status || undefined,
+        patient_id: query.patient || undefined,
+      }),
+      listDoctors(clinic.id, { limit: 200 }),
       query.patient ? getPatient(clinic.id, query.patient) : null,
     ]);
-    return { page, patient };
+    return { page, doctors: doctors.items, patient };
   });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { page, patient } = result.data;
+  const { page, doctors, patient } = result.data;
+  const filters = { from, to: query.to, doctor: query.doctor, status: query.status };
+  const any = { value: "", label: t("appointments.any") };
   const nf = new Intl.NumberFormat(intlLocale(locale));
 
   /**
@@ -105,11 +126,34 @@ export default async function AppointmentsPage({
         }
       />
 
-      <PatientFilter locale={locale} path="/appointments" query={{}} patient={patient} />
+      <PatientFilter locale={locale} path="/appointments" query={filters} patient={patient} />
+      <form method="get" className="mb-5 grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
+        {query.patient ? <input type="hidden" name="patient" value={query.patient} /> : null}
+        <TextField label={t("common.from")} name="from" type="date" defaultValue={from} />
+        <TextField label={t("common.to")} name="to" type="date" defaultValue={query.to} />
+        <SelectField
+          label={t("appointments.col.doctor")}
+          name="doctor"
+          defaultValue={query.doctor}
+          options={[any, ...doctors.map((doctor) => ({ value: doctor.id, label: doctor.full_name }))]}
+        />
+        <SelectField
+          label={t("appointments.col.status")}
+          name="status"
+          defaultValue={query.status}
+          options={[any, ...STATUSES.map((status) => ({ value: status, label: t(`status.${status}` as CopyKey) }))]}
+        />
+        <Button type="submit" variant="outline">
+          {t("common.apply")}
+        </Button>
+        <Button asChild variant="ghost">
+          <Link href="/appointments">{t("common.clear")}</Link>
+        </Button>
+      </form>
 
       <Card className="overflow-hidden py-0">
         {page.items.length === 0 ? (
-          <Empty icon={<CalendarDays className="size-5" />}>{t("appointments.empty")}</Empty>
+          <Empty icon={<CalendarDays className="size-5" />}>{t("appointments.noneMatch")}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -219,6 +263,14 @@ export default async function AppointmentsPage({
           </div>
         )}
       </Card>
+      <Pager
+        page={number}
+        size={SIZE}
+        total={page.total}
+        path="/appointments"
+        query={{ ...filters, patient: query.patient }}
+        locale={locale}
+      />
     </>
   );
 }

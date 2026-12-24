@@ -3,9 +3,11 @@ import { Info } from "lucide-react";
 import { ConversationSimulator } from "@/components/conversation";
 import { ApiFailure, PageHeading } from "@/components/page";
 import { simulateClinicMessage, simulateTurn } from "@/lib/actions";
-import { translator } from "@/lib/i18n";
+import { listAppointments } from "@/lib/api";
+import { type CopyKey, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
+import { dayPart, dayTime } from "@/lib/when";
 
 /** Rendered per request: each turn reads live appointment state. */
 export const dynamic = "force-dynamic";
@@ -26,13 +28,16 @@ export default async function ConversationPage() {
   const locale = await currentLocale();
   const t = translator(locale);
 
-  // Only to find a seeded number worth pre-filling, so a reviewer's first
-  // turn resolves to a patient instead of reporting an unknown sender.
-  const result = await load("conversation", async (clinic) => clinic);
+  // ponytail: the next 200 appointments; a search by patient when a clinic's list outgrows it.
+  const result = await load("conversation", (clinic) =>
+    listAppointments(clinic.id, { date_from: dayPart(new Date()), limit: 200 }),
+  );
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
+
+  const when = dayTime(locale);
 
   return (
     <>
@@ -41,12 +46,14 @@ export default async function ConversationPage() {
       <ConversationSimulator
         action={simulateTurn}
         clinicAction={simulateClinicMessage}
-        // Fernando Ocampo Díaz in the seeded data. The seeder's random
-        // generator has a fixed seed, so every install creates him with this
-        // number, his own binding, WhatsApp consent and an appointment on the
-        // next weekday. The previous number stopped existing when the seeder
-        // was fixed to generate only real Colombian mobile prefixes.
-        defaultPhone="+573230832180"
+        locale={locale}
+        candidates={result.data.items
+          .filter((one) => ["scheduled", "confirmed"].includes(one.status) && new Date(one.start) > new Date())
+          .map((one) => ({
+            id: one.id,
+            patientId: one.patient_id,
+            label: `${one.patient_name} · ${when.format(new Date(one.start))} · ${one.doctor_name} · ${t(`status.${one.status}` as CopyKey)}`,
+          }))}
         // The words a patient would send at each step of the reschedule, so the
         // whole flow can be walked with buttons: the first group, other dates,
         // the second group, cancelling, choosing, confirming.
@@ -59,6 +66,12 @@ export default async function ConversationPage() {
           { message: "Sí, confirmo", label: t("chat.flow.confirm") },
         ]}
         labels={{
+          who: t("chat.who"),
+          whoHint: t("chat.whoHint"),
+          typeNumber: t("chat.typeNumber"),
+          phonePlaceholder: t("patients.search.phonePh"),
+          options: t("chat.options"),
+          appointment: t("chat.appointment"),
           phone: t("chat.phone"),
           phoneHint: t("chat.phoneHint"),
           message: t("chat.message"),

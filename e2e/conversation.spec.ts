@@ -14,7 +14,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-/** A seeded number that resolves to a patient, as the page pre-fills. */
+/** A seeded number that resolves to a patient, Fernando Ocampo Díaz. */
 const KNOWN = "+573230832180";
 const UNKNOWN = "+573000000001";
 
@@ -81,6 +81,7 @@ test.describe("the conversation simulator", () => {
 
   test("the clinic's own message opens the conversation", async ({ page }) => {
     await page.goto("/conversation");
+    await page.getByLabel(/Número del paciente/).fill(KNOWN);
     await page.getByRole("button", { name: "Enviar el mensaje de la clínica" }).click();
 
     // The first message, or the reminder on a database where it already went out.

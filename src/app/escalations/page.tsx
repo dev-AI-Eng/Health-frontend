@@ -3,6 +3,7 @@ import { cn } from "cn";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
 import { ConfirmAction } from "@/components/forms";
+import { pageOf, Pager } from "@/components/pager";
 import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,25 +47,30 @@ function reasonLabel(reason: string, t: T): string {
     : reason;
 }
 
+const SIZE = 50;
+
 export default async function EscalationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ patient?: string }>;
+  searchParams: Promise<{ patient?: string; page?: string }>;
 }) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
+  const number = pageOf(query.page);
   const result = await load("escalations", async (clinic) => {
-    const [page, patient] = await Promise.all([
-      listEscalations(clinic.id, { limit: 100, patient_id: query.patient }),
+    const [page, waiting, patient] = await Promise.all([
+      listEscalations(clinic.id, { limit: SIZE, offset: (number - 1) * SIZE, patient_id: query.patient }),
+      // How many are open in all, not only on this page.
+      listEscalations(clinic.id, { status: "open", limit: 1, patient_id: query.patient }),
       query.patient ? getPatient(clinic.id, query.patient) : null,
     ]);
-    return { page, patient };
+    return { page, waiting: waiting.total, patient };
   });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { page, patient } = result.data;
+  const { page, waiting, patient } = result.data;
   const open = page.items.filter((e) => e.status === "open");
   const done = page.items.filter((e) => e.status === "resolved");
 
@@ -82,9 +88,9 @@ export default async function EscalationsPage({
       <PageHeading
         title={t("pending.title")}
         subtitle={
-          open.length === 0
+          waiting === 0
             ? t("pending.none")
-            : `${open.length} ${open.length === 1 ? t("pending.countOne") : t("pending.countMany")}`
+            : `${waiting} ${waiting === 1 ? t("pending.countOne") : t("pending.countMany")}`
         }
       />
 
@@ -179,6 +185,7 @@ export default async function EscalationsPage({
           })}
         </div>
       )}
+      <Pager page={number} size={SIZE} total={page.total} path="/escalations" query={{ patient: query.patient }} locale={locale} />
     </>
   );
 }

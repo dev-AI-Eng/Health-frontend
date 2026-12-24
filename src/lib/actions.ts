@@ -27,6 +27,7 @@ import {
   listPatients,
   rescheduleAppointment,
   resolveEscalation,
+  type Appointment,
   type Patient,
 } from "@/lib/api";
 import {
@@ -35,6 +36,7 @@ import {
   runConversationTurn,
   sendClinicMessage,
   type ConversationTurn,
+  type Sender,
   type Slot,
 } from "@/lib/api-import";
 import { currentClinic } from "@/lib/clinic";
@@ -101,7 +103,7 @@ class MissingField extends Error {
   }
 }
 
-export async function book(form: FormData): Promise<ActionResult> {
+export async function book(form: FormData): Promise<ActionResult & { booked?: Appointment }> {
   try {
     const clinic = await currentClinic();
     const typeId = required(form, "appointment_type_id", "el tipo de cita");
@@ -123,7 +125,7 @@ export async function book(form: FormData): Promise<ActionResult> {
       // A double-clicked submit, or a retry after a dropped connection, returns the
       // first appointment rather than creating a second one. The key is the form's own:
       // made from the patient and the hour, it refused the same hour after a cancellation.
-      idempotency_key: `form-${form.get("booking_key")}-${form.get("patient_id")}-${form.get("date")}-${form.get("time")}`,
+      idempotency_key: required(form, "idempotency_key", "la clave del formulario"),
     });
 
     revalidatePath("/appointments");
@@ -131,6 +133,7 @@ export async function book(form: FormData): Promise<ActionResult> {
     return {
       ok: true,
       message: `Cita agendada para ${appointment.patient_name} con ${appointment.doctor_name}.`,
+      booked: appointment,
     };
   } catch (error) {
     if (error instanceof MissingField) {
@@ -358,6 +361,14 @@ export async function correctImportRow(form: FormData): Promise<ActionResult> {
   }
 }
 
+/** Whose phone it is: a patient picked from the list, or a number typed in. */
+function sender(form: FormData): Sender {
+  const patient = form.get("patient_id");
+  return typeof patient === "string" && patient !== ""
+    ? { patient_id: patient }
+    : { sender_phone: required(form, "sender_phone", "el número") };
+}
+
 /**
  * Run one conversation turn through the graph (M3).
  *
@@ -376,7 +387,7 @@ export async function simulateTurn(
   try {
     const clinic = await currentClinic();
     const turn = await runConversationTurn(clinic.id, {
-      sender_phone: required(form, "sender_phone", "el número"),
+      ...sender(form),
       text: String(form.get("text") ?? ""),
     });
     return { ok: true, message: "", turn };
@@ -392,7 +403,8 @@ export async function simulateClinicMessage(
   try {
     const clinic = await currentClinic();
     const turn = await sendClinicMessage(clinic.id, {
-      sender_phone: required(form, "sender_phone", "el número"),
+      ...sender(form),
+      appointment_id: String(form.get("appointment_id") ?? "") || undefined,
     });
     return { ok: true, message: "", turn };
   } catch (error) {

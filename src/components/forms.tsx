@@ -18,8 +18,8 @@
  * them.
  */
 
-import { useRef, useState, useTransition } from "react";
-import { CalendarPlus, Check, Loader2 } from "lucide-react";
+import { useState, useTransition } from "react";
+import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -33,13 +33,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { ActionResult } from "@/lib/actions";
 
 type Action = (form: FormData) => Promise<ActionResult>;
@@ -52,7 +45,7 @@ type Action = (form: FormData) => Promise<ActionResult>;
  * The request id goes in the description, where it can be read out over the
  * phone without dominating the message.
  */
-function report(result: ActionResult) {
+export function report(result: ActionResult) {
   if (result.ok) {
     toast.success(result.message, { icon: <Check className="size-4" /> });
     return;
@@ -309,227 +302,12 @@ export function RescheduleDialog({
   );
 }
 
-/** One option in a picker. */
-export interface Choice {
-  id: string;
-  label: string;
-  hint?: string;
-}
-
-/** The words the booking form shows. */
-export interface BookingLabels {
-  patient: string;
-  doctor: string;
-  site: string;
-  type: string;
-  date: string;
-  time: string;
-  select: string;
-  minutes: string;
-  submit: string;
-  submitting: string;
-}
-
-/**
- * The new-appointment form.
- *
- * Duration follows the appointment type rather than being typed: how long a
- * consultation takes is the clinic's decision, and letting a receptionist set
- * it is how a 20-minute appointment lands in a 10-minute slot.
- *
- * Cleared on success so the next patient can be booked straight away, which is
- * what somebody working through a queue of calls actually does.
- */
-export function BookingForm({
-  action,
-  patients,
-  doctors,
-  locations,
-  types,
-  defaultDate,
-  chosenPatient,
-  labels,
-}: {
-  action: Action;
-  /** The patient found by the search above the form, already selected. */
-  chosenPatient?: string;
-  patients: Choice[];
-  doctors: Choice[];
-  locations: Choice[];
-  types: (Choice & { durationMinutes: number })[];
-  defaultDate: string;
-  labels: BookingLabels;
-}) {
-  const [pending, start] = useTransition();
-  const [typeId, setTypeId] = useState(types[0]?.id ?? "");
-  const [patientId, setPatientId] = useState(chosenPatient ?? "");
-  const [doctorId, setDoctorId] = useState("");
-  const [locationId, setLocationId] = useState(locations[0]?.id ?? "");
-  // Bumped on success to remount the date and time inputs, which resets them
-  // without making the whole form controlled.
-  const [generation, setGeneration] = useState(0);
-  // One per booking: a second click or a retry returns the same appointment, and
-  // booking the same hour again after a cancellation is a new one.
-  const key = useRef("");
-
-  const duration =
-    types.find((type) => type.id === typeId)?.durationMinutes ??
-    types[0]?.durationMinutes ??
-    20;
-
-  const ready = patientId !== "" && doctorId !== "" && locationId !== "" && typeId !== "";
-
+/** The button that sends a form: says it is working, and cannot be pressed twice. */
+export function SubmitButton({ pending, label }: { pending: boolean; label: string }) {
   return (
-    <form
-      // Not `action`: React empties a form after its action, refused or not, and a
-      // wrong time then cost everything else already chosen.
-      onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        key.current ||= crypto.randomUUID();
-        form.set("booking_key", key.current);
-        start(async () => {
-          const result = await action(form);
-          report(result);
-          if (result.ok) {
-            key.current = "";
-            setPatientId("");
-            setGeneration((n) => n + 1);
-          }
-        });
-      }}
-      className="grid gap-5"
-    >
-      {/* The Select components are controlled, so their values travel in hidden
-          inputs: a Radix select is a button and a listbox, not a native one. */}
-      <input type="hidden" name="patient_id" value={patientId} />
-      <input type="hidden" name="doctor_id" value={doctorId} />
-      <input type="hidden" name="location_id" value={locationId} />
-      <input type="hidden" name="appointment_type_id" value={typeId} />
-      <input type="hidden" name="duration_minutes" value={duration} />
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor="patient">{labels.patient}</Label>
-          <Select value={patientId} onValueChange={setPatientId} disabled={pending}>
-            <SelectTrigger id="patient" className="w-full">
-              <SelectValue placeholder={labels.select} />
-            </SelectTrigger>
-            <SelectContent>
-              {patients.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  <span>{p.label}</span>
-                  {p.hint ? (
-                    <span className="text-muted-foreground ml-2 font-mono text-xs">
-                      {p.hint}
-                    </span>
-                  ) : null}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="doctor">{labels.doctor}</Label>
-          <Select value={doctorId} onValueChange={setDoctorId} disabled={pending}>
-            <SelectTrigger id="doctor" className="w-full">
-              <SelectValue placeholder={labels.select} />
-            </SelectTrigger>
-            <SelectContent>
-              {doctors.map((d) => (
-                <SelectItem key={d.id} value={d.id}>
-                  <span>{d.label}</span>
-                  {d.hint ? (
-                    <span className="text-muted-foreground ml-2 text-xs">{d.hint}</span>
-                  ) : null}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="site">{labels.site}</Label>
-          <Select value={locationId} onValueChange={setLocationId} disabled={pending}>
-            <SelectTrigger id="site" className="w-full">
-              <SelectValue placeholder={labels.select} />
-            </SelectTrigger>
-            <SelectContent>
-              {locations.map((l) => (
-                <SelectItem key={l.id} value={l.id}>
-                  {l.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="appointment-type">{labels.type}</Label>
-          <Select value={typeId} onValueChange={setTypeId} disabled={pending}>
-            <SelectTrigger id="appointment-type" className="w-full">
-              <SelectValue placeholder={labels.select} />
-            </SelectTrigger>
-            <SelectContent>
-              {types.map((type) => (
-                <SelectItem key={type.id} value={type.id}>
-                  {type.label}
-                  <span className="text-muted-foreground ml-2 text-xs">
-                    {type.durationMinutes} {labels.minutes}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="date">{labels.date}</Label>
-          <Input
-            key={`date-${generation}`}
-            id="date"
-            type="date"
-            name="date"
-            required
-            defaultValue={defaultDate}
-            disabled={pending}
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="time">{labels.time}</Label>
-          <Input
-            key={`time-${generation}`}
-            id="time"
-            type="time"
-            name="time"
-            required
-            step={300}
-            defaultValue="09:00"
-            disabled={pending}
-          />
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={pending || !ready}>
-          {pending ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              {labels.submitting}
-            </>
-          ) : (
-            <>
-              <CalendarPlus className="size-4" />
-              {labels.submit}
-            </>
-          )}
-        </Button>
-        <span className="text-muted-foreground text-sm">
-          {duration} {labels.minutes}
-        </span>
-      </div>
-    </form>
+    <Button type="submit" disabled={pending}>
+      {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+      {label}
+    </Button>
   );
 }

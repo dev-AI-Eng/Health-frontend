@@ -1,6 +1,6 @@
 "use client";
 
-/** The clinic's doctors, searched in the browser: a clinic has a list, not a database. */
+/** The clinic's doctors, searched and paged in the browser: a clinic has a list, not a database. */
 
 import Link from "next/link";
 import { useState } from "react";
@@ -10,18 +10,24 @@ import { cn } from "cn";
 import { TextField } from "@/components/fields";
 import { Empty } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Doctor } from "@/lib/api";
 import { type Locale, translator } from "@/lib/i18n";
 import { matches } from "@/lib/match";
 
+const SIZE = 25;
+
 export function DoctorList({ doctors, locale }: { doctors: Doctor[]; locale: Locale }) {
   const t = translator(locale);
   const [typed, setTyped] = useState("");
-  const shown = doctors.filter((doctor) =>
+  const [page, setPage] = useState(1);
+  const matching = doctors.filter((doctor) =>
     matches(typed, [doctor.full_name, doctor.specialty, doctor.phone, doctor.secondary_phone, doctor.email]),
   );
+  const pages = Math.max(1, Math.ceil(matching.length / SIZE));
+  const shown = matching.slice((page - 1) * SIZE, page * SIZE);
 
   return (
     <>
@@ -31,7 +37,10 @@ export function DoctorList({ doctors, locale }: { doctors: Doctor[]; locale: Loc
         placeholder={t("doctors.searchPh")}
         autoComplete="off"
         value={typed}
-        onChange={(event) => setTyped(event.target.value)}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          setPage(1);
+        }}
         className="mb-5 max-w-md"
       />
       <Card className="overflow-hidden py-0">
@@ -95,6 +104,19 @@ export function DoctorList({ doctors, locale }: { doctors: Doctor[]; locale: Loc
           </div>
         )}
       </Card>
+      {pages > 1 ? (
+        <nav className="mt-4 flex items-center justify-end gap-3">
+          <span className="text-muted-foreground text-sm tabular-nums">
+            {page} / {pages}
+          </span>
+          <Button type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>
+            {t("common.previous")}
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={page === pages} onClick={() => setPage(page + 1)}>
+            {t("common.next")}
+          </Button>
+        </nav>
+      ) : null}
     </>
   );
 }

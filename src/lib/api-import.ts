@@ -558,18 +558,22 @@ export interface ConversationTurn {
   patient_resolved: boolean;
   escalation_id: string | null;
   verified_facts: Record<string, string>;
+  /** The appointment the turn is about, as it stands now. */
+  appointment: Appointment | null;
 }
+
+/** Whose phone a simulated message comes from: a number, or the one of a patient picked. */
+export type Sender = { sender_phone: string } | { patient_id: string };
 
 /**
  * Run one turn as a patient would send it.
  *
- * Takes a phone number rather than a patient id on purpose: the graph resolves
- * the patient from the number's blind index exactly as a real channel will, so
- * naming a patient directly would skip the step worth demonstrating.
+ * A patient picked only names whose number it is: the graph still resolves who is
+ * writing from the number's blind index, exactly as a real channel does.
  */
 export const runConversationTurn = (
   clinicId: string,
-  body: { sender_phone: string; text: string },
+  body: Sender & { text: string },
 ) => post<ConversationTurn>("/review/conversation/turn", { clinicId, body });
 
 /**
@@ -577,7 +581,7 @@ export const runConversationTurn = (
  * until it has gone out, then the reminder. It opens the conversation the next
  * turns answer.
  */
-export const sendClinicMessage = (clinicId: string, body: { sender_phone: string }) =>
+export const sendClinicMessage = (clinicId: string, body: Sender & { appointment_id?: string }) =>
   post<ConversationTurn>("/review/conversation/reminder", { clinicId, body });
 
 // =============================== M4: management reporting
@@ -792,7 +796,7 @@ export const getPunctuality = (clinicId: string, range: ReportRange = {}) =>
 
 export const getFollowUp = (
   clinicId: string,
-  range: ReportRange & { response?: string; patient_id?: string; limit?: number } = {},
+  range: ReportRange & { response?: string; patient_id?: string; limit?: number; offset?: number } = {},
 ) => get<FollowUpRow[]>("/review/reports/follow-up", { clinicId, params: range });
 
 /** Record check-in, start, end or no-show. One button press. */

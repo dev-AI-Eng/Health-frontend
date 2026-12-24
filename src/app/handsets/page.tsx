@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Info, Lock, PhoneCall, Users } from "lucide-react";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { pageOf, Pager } from "@/components/pager";
 import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,10 +26,12 @@ export const dynamic = "force-dynamic";
  * Administrator-only, like the audit log: a row here names several patients
  * together, which is more than a single patient's own record discloses.
  */
+const SIZE = 25;
+
 export default async function HandsetsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ patient?: string }>;
+  searchParams: Promise<{ patient?: string; page?: string }>;
 }) {
   const [locale, role, query] = await Promise.all([currentLocale(), currentRole(), searchParams]);
   const t = translator(locale);
@@ -66,9 +69,11 @@ export default async function HandsetsPage({
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
   const { all, patient } = result.data;
-  const handsets = patient
+  const matching = patient
     ? all.filter((handset) => handset.members.some((member) => member.patient_id === patient.id))
     : all;
+  const number = pageOf(query.page);
+  const handsets = matching.slice((number - 1) * SIZE, number * SIZE);
 
   return (
     <>
@@ -118,6 +123,8 @@ export default async function HandsetsPage({
           ))}
         </div>
       )}
+
+      <Pager page={number} size={SIZE} total={matching.length} path="/handsets" query={{ patient: query.patient }} locale={locale} />
 
       <p className="text-muted-foreground mt-4 flex items-start gap-2 text-sm">
         <Info className="mt-0.5 size-3.5 shrink-0" />

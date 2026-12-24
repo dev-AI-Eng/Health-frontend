@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function DoctorsPage() {
   const locale = await currentLocale();
   const t = translator(locale);
-  const result = await load("doctors", (clinic) => listDoctors(clinic.id, { limit: 100 }));
+  const result = await load("doctors", (clinic) => listDoctors(clinic.id, { limit: 200 }));
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;

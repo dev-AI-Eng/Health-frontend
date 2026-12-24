@@ -4,6 +4,7 @@ import { FileCheck2, Loader2, Lock, ShieldAlert, ShieldCheck } from "lucide-reac
 import { cn } from "cn";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { pageOf, Pager } from "@/components/pager";
 import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,10 +120,12 @@ async function ChainStatus({ locale }: { locale: Locale }) {
   );
 }
 
+const SIZE = 100;
+
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: Promise<{ patient?: string }>;
+  searchParams: Promise<{ patient?: string; page?: string }>;
 }) {
   const [locale, role, query] = await Promise.all([currentLocale(), currentRole(), searchParams]);
   const t = translator(locale);
@@ -153,9 +156,10 @@ export default async function AuditPage({
   // check walks the entire log -- that is what makes it a verification rather
   // than a sample -- so it takes about ten seconds at 56,000 entries and grows
   // with the log. Awaiting both would hold the whole page behind the slow one.
+  const number = pageOf(query.page);
   const result = await load("audit", async (clinic) => {
     const [page, patient] = await Promise.all([
-      listAuditLog({ limit: 100, patient_id: query.patient }),
+      listAuditLog({ limit: SIZE, offset: (number - 1) * SIZE, patient_id: query.patient }),
       query.patient ? getPatient(clinic.id, query.patient) : null,
     ]);
     return { page, patient };
@@ -251,6 +255,8 @@ export default async function AuditPage({
           </div>
         )}
       </Card>
+
+      <Pager page={number} size={SIZE} total={page.total} path="/audit" query={{ patient: query.patient }} locale={locale} />
 
       <p className="text-muted-foreground mt-4 text-sm">{t("audit.discloseHint")}</p>
     </>
