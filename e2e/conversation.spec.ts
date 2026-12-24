@@ -14,7 +14,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-/** A seeded number that resolves to a patient, as the page pre-fills. */
+/** A seeded number that resolves to a patient. */
 const KNOWN = "+573230832180";
 const UNKNOWN = "+573000000001";
 
@@ -71,16 +71,17 @@ test.describe("the conversation simulator", () => {
     await sendTurn(page, "Quiero otra fecha");
 
     // A patient's two groups last a day, so on a database used before, this
-    // patient may already be on the second one, where cancelling is 6.
+    // patient may already be on the second one, where cancelling is 6, or past it.
     await expect(
       page
-        .getByText(/6\. Otras fechas disponibles\s+7\. Cancelar la cita|6\. Cancelar la cita/)
+        .getByText(/6\. Otras fechas disponibles\s+7\. Cancelar la cita|6\. Cancelar la cita\s+7\. Otras fechas disponibles|no tenemos más fechas disponibles/)
         .first(),
     ).toBeVisible();
   });
 
   test("the clinic's own message opens the conversation", async ({ page }) => {
     await page.goto("/conversation");
+    await page.getByLabel(/Número del paciente/).fill(KNOWN);
     await page.getByRole("button", { name: "Enviar el mensaje de la clínica" }).click();
 
     // The first message, or the reminder on a database where it already went out.

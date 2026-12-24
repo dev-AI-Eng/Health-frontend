@@ -115,7 +115,7 @@ export default async function OverviewPage({
       admin ? getSetup(clinic.id) : null,
     ]);
     const figures = report && previous && detail && doctors ? { report, previous, detail, doctors } : null;
-    return { summary, queue, noReply, figures, missing: setup?.steps.filter((step) => !step.done).length ?? 0 };
+    return { summary, queue, noReply: noReply.items, figures, missing: setup?.steps.filter((step) => !step.done).length ?? 0 };
   });
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;

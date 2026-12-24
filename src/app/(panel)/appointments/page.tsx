@@ -6,10 +6,12 @@ import { SelectField, TextField } from "@/components/fields";
 import { LiveUpdates } from "@/components/live";
 import { ApiFailure, Empty, PageHeading, StatusBadge } from "@/components/page";
 import { pageOf, Pager } from "@/components/pager";
+import { PatientFilter } from "@/components/patients";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { listAppointments, listDoctors, listLocations } from "@/lib/api";
+import { getPatient } from "@/lib/api-import";
 import { inWords } from "@/lib/change";
 import { type CopyKey, intlLocale, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
@@ -25,7 +27,7 @@ const STATUSES = ["hold", "scheduled", "confirmed", "checked_in", "completed", "
 export default async function AppointmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; doctor?: string; status?: string; page?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; doctor?: string; status?: string; patient?: string; page?: string }>;
 }) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
@@ -34,24 +36,27 @@ export default async function AppointmentsPage({
   const page = pageOf(query.page);
 
   const result = await load("appointments", async (clinic) => {
-    const [appointments, doctors, locations] = await Promise.all([
+    const [appointments, doctors, locations, patient] = await Promise.all([
       listAppointments(clinic.id, {
         limit: SIZE,
         offset: (page - 1) * SIZE,
         date_from: from || undefined,
         date_to: query.to || undefined,
         doctor_id: query.doctor || undefined,
+        patient_id: query.patient || undefined,
         status: query.status || undefined,
       }),
       listDoctors(clinic.id, { limit: 200 }),
       listLocations(clinic.id),
+      query.patient ? getPatient(clinic.id, query.patient) : null,
     ]);
-    return { appointments, doctors: doctors.items, locations };
+    return { appointments, doctors: doctors.items, locations, patient };
   });
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { appointments, doctors, locations } = result.data;
+  const { appointments, doctors, locations, patient } = result.data;
+  const filters = { from, to: query.to, doctor: query.doctor, status: query.status };
   const when = dayTime(locale);
   const any = { value: "", label: t("appointments.any") };
 
@@ -73,7 +78,9 @@ export default async function AppointmentsPage({
         }
       />
 
+      <PatientFilter locale={locale} path="/appointments" query={filters} patient={patient} />
       <form method="get" className="mb-5 grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
+        {query.patient ? <input type="hidden" name="patient" value={query.patient} /> : null}
         <TextField label={t("common.from")} name="from" type="date" defaultValue={from} />
         <TextField label={t("common.to")} name="to" type="date" defaultValue={query.to} />
         <SelectField
@@ -164,7 +171,7 @@ export default async function AppointmentsPage({
         size={SIZE}
         total={appointments.total}
         path="/appointments"
-        query={{ from, to: query.to, doctor: query.doctor, status: query.status }}
+        query={{ ...filters, patient: query.patient }}
         locale={locale}
       />
     </>

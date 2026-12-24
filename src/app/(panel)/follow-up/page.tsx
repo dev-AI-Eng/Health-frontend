@@ -2,9 +2,13 @@ import Link from "next/link";
 import { Info, PhoneCall } from "lucide-react";
 import { cn } from "cn";
 
+import { TextField } from "@/components/fields";
 import { LiveUpdates } from "@/components/live";
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { pageOf, Pager } from "@/components/pager";
+import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -14,14 +18,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getFollowUp } from "@/lib/api-import";
+import { getFollowUp, getPatient } from "@/lib/api-import";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
-import { dayTime } from "@/lib/when";
+import { dayPart, dayTime } from "@/lib/when";
 
 /** Rendered per request: who has answered changes through the day. */
 export const dynamic = "force-dynamic";
+
+const SIZE = 50;
 
 /**
  * The follow-up list, as the client asked for it.
@@ -39,27 +45,39 @@ export const dynamic = "force-dynamic";
 export default async function FollowUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ response?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ response?: string; from?: string; to?: string; patient?: string; page?: string }>;
 }) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
   const selected = query.response ?? "no_response";
 
-  const result = await load("follow-up", (clinic) =>
-    getFollowUp(clinic.id, {
-      start_date: query.from,
-      end_date: query.to,
-      // Defaults to the call list rather than to everything: that is the
-      // reason a receptionist opens this screen.
-      response: selected === "all" ? undefined : selected,
-      limit: 200,
-    }),
-  );
+  // Who can still be called: from today to 30 days ahead, unless asked.
+  const from = query.from || dayPart(new Date());
+  const to = query.to || dayPart(new Date(Date.parse(from) + 31 * 86_400_000));
+  const page = pageOf(query.page);
+
+  const result = await load("follow-up", async (clinic) => {
+    const [found, patient] = await Promise.all([
+      getFollowUp(clinic.id, {
+        start_date: from,
+        end_date: to,
+        patient_id: query.patient,
+        // Defaults to the call list rather than to everything: that is the
+        // reason a receptionist opens this screen.
+        response: selected === "all" ? undefined : selected,
+        limit: SIZE,
+        offset: (page - 1) * SIZE,
+      }),
+      query.patient ? getPatient(clinic.id, query.patient) : null,
+    ]);
+    return { ...found, patient };
+  });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const rows = result.data;
+  const { items: rows, total, patient } = result.data;
+  const kept = { response: selected, from, to };
 
   const FILTERS = [
     { value: "no_response", label: t("followUp.noResponse") },
@@ -95,7 +113,7 @@ export default async function FollowUpPage({
         {FILTERS.map((filter) => (
           <Link
             key={filter.value}
-            href={`/follow-up?response=${filter.value}`}
+            href={`/follow-up?${new URLSearchParams({ ...kept, response: filter.value, ...(query.patient ? { patient: query.patient } : {}) })}`}
             className={cn(
               "rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
               selected === filter.value
@@ -107,6 +125,17 @@ export default async function FollowUpPage({
           </Link>
         ))}
       </div>
+
+      <PatientFilter locale={locale} path="/follow-up" query={kept} patient={patient} />
+      <form method="get" className="mb-5 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="response" value={selected} />
+        {query.patient ? <input type="hidden" name="patient" value={query.patient} /> : null}
+        <TextField label={t("common.from")} name="from" type="date" defaultValue={from} />
+        <TextField label={t("common.to")} name="to" type="date" defaultValue={to} />
+        <Button type="submit" variant="outline">
+          {t("common.apply")}
+        </Button>
+      </form>
 
       {/* Why this filter means what it means. Without it, "no response" reads
           as a count rather than as an action. */}
@@ -175,6 +204,7 @@ export default async function FollowUpPage({
           </div>
         )}
       </Card>
+      <Pager page={page} size={SIZE} total={total} path="/follow-up" query={{ ...kept, patient: query.patient }} locale={locale} />
     </>
   );
 }

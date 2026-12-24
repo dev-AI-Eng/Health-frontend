@@ -175,7 +175,6 @@ export const ADMIN_COPY = {
   "audit.anchors": ["copias externas comparadas", "external copies compared"],
   "audit.actorKind": ["Tipo de actor", "Kind of actor"],
   "audit.person": ["Cuenta", "Account"],
-  "audit.patientOnly": ["Solo los registros de un paciente.", "Only the entries about one patient."],
   "audit.yes": ["sí", "yes"],
   "audit.no": ["no", "no"],
   "audit.action.read": ["Consulta", "Read"],

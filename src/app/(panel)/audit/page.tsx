@@ -6,10 +6,12 @@ import { cn } from "cn";
 import { SelectField, TextField } from "@/components/fields";
 import { AdminOnly, ApiFailure, Empty, PageHeading } from "@/components/page";
 import { pageOf, Pager } from "@/components/pager";
+import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getPatient } from "@/lib/api-import";
 import { type AuditEntry, type ChainVerification, listAuditLog, listUsers, verifyAuditChain } from "@/lib/api-panel";
 import { word } from "@/lib/change";
 import { AUDIT_FILTERS } from "@/lib/constants";
@@ -185,17 +187,18 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   // entire log, so it grows with it; awaiting both would hold the page behind the slow one.
   const result = await load("audit", async (clinic, session) => {
     if (!isAdmin(session)) return null;
-    const [entries, users] = await Promise.all([
+    const [entries, users, patient] = await Promise.all([
       listAuditLog(clinic.id, { ...filters, limit: SIZE, offset: (page - 1) * SIZE }),
       listUsers(clinic.id),
+      filters.patient_id ? getPatient(clinic.id, filters.patient_id) : null,
     ]);
-    return { entries, users };
+    return { entries, users, patient };
   });
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
   if (!result.data) return <AdminOnly title={t("audit.title")} locale={locale} />;
-  const { entries, users } = result.data;
+  const { entries, users, patient } = result.data;
   const names = new Map(users.map((user) => [user.id, user.full_name]));
   const nf = new Intl.NumberFormat(intlLocale(locale));
   const when = new Intl.DateTimeFormat(intlLocale(locale), {
@@ -243,6 +246,13 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         <ChainStatus clinicId={result.session.clinic.id} locale={locale} />
       </Suspense>
 
+      <PatientFilter
+        locale={locale}
+        path="/audit"
+        query={{ ...filters, patient_id: undefined }}
+        patient={patient}
+        param="patient_id"
+      />
       <form method="get" className="mb-5 grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
         <TextField label={t("common.from")} name="date_from" type="date" defaultValue={filters.date_from} />
         <TextField label={t("common.to")} name="date_to" type="date" defaultValue={filters.date_to} />
@@ -272,7 +282,6 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           <Link href="/audit">{t("common.clear")}</Link>
         </Button>
       </form>
-      {filters.patient_id ? <p className="text-muted-foreground mb-4 text-sm">{t("audit.patientOnly")}</p> : null}
 
       <Card className="overflow-hidden py-0">
         {entries.items.length === 0 ? (

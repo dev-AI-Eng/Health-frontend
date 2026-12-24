@@ -18,12 +18,10 @@
  * them.
  */
 
-import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useRef, useState, useTransition } from "react";
+import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { SelectField, TextField } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -181,77 +179,5 @@ export function FormDialog({
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-export interface Choice {
-  value: string;
-  label: string;
-}
-
-/**
- * The new-appointment form, for a patient already chosen.
- *
- * Duration follows the appointment type rather than being typed: how long a
- * consultation takes is the clinic's decision, and letting a receptionist set
- * it is how a 20-minute appointment lands in a 10-minute slot.
- */
-export function BookingForm({
-  action,
-  patientId,
-  doctors,
-  locations,
-  types,
-  defaultDate,
-  labels,
-  children,
-}: {
-  action: Action;
-  patientId: string;
-  doctors: Choice[];
-  locations: Choice[];
-  types: (Choice & { minutes: number })[];
-  defaultDate: string;
-  labels: Record<"doctor" | "site" | "type" | "date" | "time" | "select" | "minutes" | "submit", string>;
-  /** The box for a time outside the doctor's hours. */
-  children?: ReactNode;
-}) {
-  const router = useRouter();
-  const [typeId, setTypeId] = useState(types[0]?.value ?? "");
-  // Names this form and not only its contents: sent twice it books once, and the same time
-  // booked again after a cancellation is a new appointment.
-  const nonce = useRef("");
-  const { pending, onSubmit } = useAction(
-    (form) => {
-      nonce.current ||= crypto.randomUUID();
-      form.set("idempotency_key", `form-${nonce.current}-${form.get("doctor_id")}-${form.get("date")}-${form.get("time")}`);
-      return action(form);
-    },
-    () => router.push("/appointments"),
-  );
-  const minutes = types.find((type) => type.value === typeId)?.minutes ?? 20;
-
-  return (
-    <form onSubmit={onSubmit} className="grid gap-5">
-      <input type="hidden" name="patient_id" value={patientId} />
-      <input type="hidden" name="duration_minutes" value={minutes} />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <SelectField label={labels.doctor} name="doctor_id" required defaultValue="" options={[{ value: "", label: labels.select }, ...doctors]} />
-        <SelectField label={labels.site} name="location_id" required options={locations} />
-        <SelectField
-          label={labels.type}
-          name="appointment_type_id"
-          required
-          value={typeId}
-          onChange={(event) => setTypeId(event.target.value)}
-          options={types.map((type) => ({ value: type.value, label: `${type.label} · ${type.minutes} ${labels.minutes}` }))}
-        />
-        <span className="hidden sm:block" />
-        <TextField label={labels.date} name="date" type="date" required defaultValue={defaultDate} />
-        <TextField label={labels.time} name="time" type="time" required step={300} defaultValue="09:00" />
-      </div>
-      {children}
-      <SubmitButton pending={pending} label={labels.submit} className="justify-self-start" />
-    </form>
   );
 }

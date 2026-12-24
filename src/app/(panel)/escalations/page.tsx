@@ -8,10 +8,11 @@ import { FormDialog } from "@/components/forms";
 import { LiveUpdates } from "@/components/live";
 import { ApiFailure, Empty, PageHeading, StatusBadge } from "@/components/page";
 import { pageOf, Pager } from "@/components/pager";
-import { ShowContact } from "@/components/patients";
+import { PatientFilter, ShowContact } from "@/components/patients";
 import { Card, CardContent } from "@/components/ui/card";
 import { attendance, resolve } from "@/lib/actions";
 import { listEscalations } from "@/lib/api";
+import { getPatient } from "@/lib/api-import";
 import { word } from "@/lib/change";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
@@ -26,19 +27,24 @@ const SIZE = 50;
 export default async function EscalationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; patient?: string; page?: string }>;
 }) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
   const status = query.status === "resolved" ? "resolved" : "open";
   const page = pageOf(query.page);
-  const result = await load("escalations", (clinic) =>
-    listEscalations(clinic.id, { status, limit: SIZE, offset: (page - 1) * SIZE }),
-  );
+  const result = await load("escalations", async (clinic) => {
+    const [cases, patient] = await Promise.all([
+      listEscalations(clinic.id, { status, patient_id: query.patient, limit: SIZE, offset: (page - 1) * SIZE }),
+      query.patient ? getPatient(clinic.id, query.patient) : null,
+    ]);
+    return { ...cases, patient };
+  });
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { items, total } = result.data;
+  const { items, total, patient } = result.data;
+  const only = query.patient ? `&patient=${query.patient}` : "";
   const when = dayTime(locale);
   const now = new Date();
 
@@ -53,7 +59,7 @@ export default async function EscalationsPage({
         {(["open", "resolved"] as const).map((choice) => (
           <Link
             key={choice}
-            href={`/escalations?status=${choice}`}
+            href={`/escalations?status=${choice}${only}`}
             aria-current={choice === status ? "page" : undefined}
             className={cn(
               "rounded-md px-3 py-1 text-sm font-medium",
@@ -65,6 +71,7 @@ export default async function EscalationsPage({
           </Link>
         ))}
       </nav>
+      <PatientFilter locale={locale} path="/escalations" query={{ status }} patient={patient} />
 
       {items.length === 0 ? (
         <Card className="py-0">
@@ -173,7 +180,7 @@ export default async function EscalationsPage({
           })}
         </ul>
       )}
-      <Pager page={page} size={SIZE} total={total} path="/escalations" query={{ status }} locale={locale} />
+      <Pager page={page} size={SIZE} total={total} path="/escalations" query={{ status, patient: query.patient }} locale={locale} />
     </>
   );
 }

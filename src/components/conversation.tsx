@@ -15,10 +15,13 @@
  * draw on. Those are M3's exit criteria, and they are invisible otherwise.
  */
 
-import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useState, useTransition } from "react";
 import { AlertTriangle, Check, Send, ShieldCheck, ShieldX, User, UserX } from "lucide-react";
 import { cn } from "cn";
 
+import { SelectField } from "@/components/fields";
+import { StatusBadge } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,8 +29,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ConversationTurn } from "@/lib/api-import";
 import type { ActionResult } from "@/lib/action-result";
+import type { Locale } from "@/lib/i18n";
+import { optionsOf } from "@/lib/match";
+import { stamp } from "@/lib/when";
+
+/** An appointment to simulate, with whose it is. */
+export interface Candidate {
+  id: string;
+  patientId: string;
+  label: string;
+}
 
 export interface ChatLabels {
+  who: string;
+  whoHint: string;
+  typeNumber: string;
+  phonePlaceholder: string;
+  options: string;
+  appointment: string;
   phone: string;
   phoneHint: string;
   message: string;
@@ -81,38 +100,82 @@ export function ConversationSimulator({
   action,
   clinicAction,
   labels,
-  defaultPhone,
+  candidates,
   flow,
+  locale,
 }: {
   action: (form: FormData) => Promise<ActionResult & { turn?: ConversationTurn }>;
   /** Sends the message the clinic opens the conversation with. */
   clinicAction: (form: FormData) => Promise<ActionResult & { turn?: ConversationTurn }>;
   labels: ChatLabels;
-  defaultPhone: string;
+  candidates: readonly Candidate[];
   flow: readonly FlowStep[];
+  locale: Locale;
 }) {
-  const [text, setText] = useState("Si, confirmo");
-  const [phone, setPhone] = useState(defaultPhone);
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [phone, setPhone] = useState("");
+  const [chosen, setChosen] = useState("");
+  const candidate = candidates.find((one) => one.id === chosen);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [pending, start] = useTransition();
 
   function submit(formData: FormData, send = action) {
+    if (candidate) {
+      formData.set("patient_id", candidate.patientId);
+      formData.set("appointment_id", candidate.id);
+    }
     start(async () => {
       const result = await send(formData);
       setOutcome(result.ok && result.turn ? { turn: result.turn } : { error: result.message });
+      // Moving an appointment makes a new one: the list follows it.
+      if (candidate && result.turn?.appointment) setChosen(result.turn.appointment.id);
+      if (candidate) router.refresh();
     });
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const pressed = (event.nativeEvent as SubmitEvent).submitter;
+    const clinic = pressed instanceof HTMLButtonElement && pressed.value === "clinic";
+    submit(new FormData(event.currentTarget), clinic ? clinicAction : action);
+  }
+
+  /** Answers with the number of an option, as a patient tapping it would. */
+  function answer(number: string) {
+    const form = new FormData();
+    form.set("sender_phone", phone);
+    form.set("text", number);
+    setText(number);
+    submit(form);
   }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <Card className="h-fit">
         <CardContent>
-          <form action={(formData) => submit(formData)} className="grid gap-4">
+          {/* Not a form action: React empties the form after one, and the choice has to stay. */}
+          <form onSubmit={onSubmit} className="grid gap-4">
+            <SelectField
+              label={labels.who}
+              hint={labels.whoHint}
+              value={chosen}
+              onChange={(event) => {
+                setChosen(event.target.value);
+                setOutcome(null);
+              }}
+              disabled={pending}
+              options={[{ value: "", label: labels.typeNumber }, ...candidates.map((one) => ({ value: one.id, label: one.label }))]}
+            />
+            {candidate ? null : (
             <div className="grid gap-1.5">
               <Label htmlFor="sender_phone">{labels.phone}</Label>
               <Input
                 id="sender_phone"
                 name="sender_phone"
+                type="tel"
+                autoComplete="off"
+                placeholder={labels.phonePlaceholder}
                 aria-describedby="sender_phone_hint"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
@@ -124,12 +187,13 @@ export function ConversationSimulator({
                 {labels.phoneHint}
               </p>
             </div>
+            )}
 
             <div className="grid gap-1.5">
               <Button
                 type="submit"
                 variant="outline"
-                formAction={(formData) => submit(formData, clinicAction)}
+                value="clinic"
                 disabled={pending}
                 aria-describedby="send_clinic_hint"
               >
@@ -213,16 +277,40 @@ export function ConversationSimulator({
             </CardContent>
           </Card>
         ) : (
-          <TurnReport turn={outcome.turn} labels={labels} />
+          <TurnReport turn={outcome.turn} labels={labels} locale={locale} pending={pending} onOption={answer} />
         )}
       </div>
     </div>
   );
 }
 
-function TurnReport({ turn, labels }: { turn: ConversationTurn; labels: ChatLabels }) {
+function TurnReport({
+  turn,
+  labels,
+  locale,
+  pending,
+  onOption,
+}: {
+  turn: ConversationTurn;
+  labels: ChatLabels;
+  locale: Locale;
+  pending: boolean;
+  onOption: (number: string) => void;
+}) {
+  const options = optionsOf(turn.outbound_text);
   return (
     <div className="grid gap-4">
+      {turn.appointment ? (
+        <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-medium">
+            {labels.appointment}: {turn.appointment.patient_name}
+          </span>
+          <span className="text-muted-foreground">
+            {stamp(locale).format(new Date(turn.appointment.start))} · {turn.appointment.doctor_name}
+          </span>
+          <StatusBadge status={turn.appointment.status} locale={locale} />
+        </p>
+      ) : null}
       {/* What the patient receives, first and largest: it is the thing that
           actually leaves the machine. */}
       <Card>
@@ -237,6 +325,23 @@ function TurnReport({ turn, labels }: { turn: ConversationTurn; labels: ChatLabe
               {labels.nothingSent}
             </p>
           )}
+          {options.length > 0 ? (
+            <div role="group" aria-label={labels.options} className="mt-3 flex flex-wrap gap-2">
+              {options.map((option) => (
+                <Button
+                  key={option.number}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => onOption(option.number)}
+                  className="h-auto py-1.5 text-left whitespace-normal"
+                >
+                  {option.number} · {option.label}
+                </Button>
+              ))}
+            </div>
+          ) : null}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="font-mono text-xs">

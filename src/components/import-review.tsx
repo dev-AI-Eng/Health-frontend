@@ -68,6 +68,10 @@ export interface ReviewLabels {
   ignore: string;
   entity: string;
   skipSheet: string;
+  entities: Record<string, string>;
+  confidences: Record<string, string>;
+  dayFirst: string;
+  monthFirst: string;
   save: string;
   saving: string;
   missingRequired: string;
@@ -305,13 +309,11 @@ export function ImportReview({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {["patient", "doctor", "specialty", "appointment", "availability"].map(
-                        (entity) => (
-                          <SelectItem key={entity} value={entity}>
-                            {entity}
-                          </SelectItem>
-                        ),
-                      )}
+                      {Object.entries(labels.entities).map(([entity, label]) => (
+                        <SelectItem key={entity} value={entity}>
+                          {label}
+                        </SelectItem>
+                      ))}
                       {/* Skipping is how a stale sheet left in the workbook is
                           dealt with, and it has to be as easy as mapping one. */}
                       <SelectItem value="skip">{labels.skipSheet}</SelectItem>
@@ -323,18 +325,55 @@ export function ImportReview({
               {sheet.missing_required.length > 0 ? (
                 <p className="mt-2 flex items-start gap-2 text-sm text-rose-700 dark:text-rose-300">
                   <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-                  {labels.missingRequired}: {sheet.missing_required.join(", ")}
+                  {labels.missingRequired}:{" "}
+                  {sheet.missing_required
+                    .map((name) => fields.find((f) => f.name === name)?.label ?? name)
+                    .join(", ")}
                 </p>
               ) : null}
 
               {sheet.questions.length > 0 ? (
                 <div className="mt-3 space-y-2 rounded-lg bg-amber-50/60 p-3 dark:bg-amber-950/20">
                   <p className="text-xs font-medium">{labels.columnQuestions}</p>
-                  {sheet.questions.map((question) => (
-                    <p key={question} className="text-sm">
-                      {question}
-                    </p>
-                  ))}
+                  {sheet.questions.map((question) => {
+                    // Only a date column is answered here; the other question is
+                    // answered by mapping the column to another field.
+                    const column = question.includes("día/mes")
+                      ? sheet.columns.find((c) => question.startsWith(`${c.column}:`))?.column
+                      : undefined;
+                    return (
+                      <div key={question} className="space-y-2">
+                        <p className="text-sm">{question}</p>
+                        {column ? (
+                          <div className="flex flex-wrap gap-2">
+                            {(
+                              [
+                                ["day_first", labels.dayFirst],
+                                ["month_first", labels.monthFirst],
+                              ] as const
+                            ).map(([order, label]) => (
+                              <Button
+                                key={order}
+                                type="button"
+                                size="sm"
+                                variant={sheetDecisions[column] === order ? "default" : "outline"}
+                                aria-pressed={sheetDecisions[column] === order}
+                                disabled={pending}
+                                onClick={() =>
+                                  setDecisions((prev) => ({
+                                    ...prev,
+                                    [sheet.sheet]: { ...prev[sheet.sheet], [column]: order },
+                                  }))
+                                }
+                              >
+                                {label}
+                              </Button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
               ) : null}
             </CardHeader>
@@ -383,7 +422,7 @@ export function ImportReview({
                               <SelectItem value="__none">{labels.ignore}</SelectItem>
                               {relevant.map((field) => (
                                 <SelectItem key={field.name} value={field.name}>
-                                  {field.name}
+                                  {field.label}
                                   {field.requirement === "required" ? " *" : ""}
                                 </SelectItem>
                               ))}
@@ -398,7 +437,7 @@ export function ImportReview({
                             variant="secondary"
                             className={cn("mr-2 ring-1 ring-inset", confidenceTone(column.confidence))}
                           >
-                            {column.confidence}
+                            {labels.confidences[column.confidence] ?? column.confidence}
                           </Badge>
                           {column.reason}
                         </TableCell>

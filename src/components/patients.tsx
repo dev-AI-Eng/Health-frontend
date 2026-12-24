@@ -3,6 +3,7 @@
 /** Finding a patient, and seeing how to reach one. */
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import { Loader2, Search, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -20,8 +21,19 @@ import { type Locale, translator } from "@/lib/i18n";
 /**
  * Search by name, document or phone. What is typed goes in the body of a request and is never
  * part of the page's address. `children` is what shows before anybody searches.
+ *
+ * With `onPick` the search is for choosing one patient, and a search that finds a single one
+ * chooses them.
  */
-export function PatientSearch({ locale, choose, children }: { locale: Locale; choose?: boolean; children?: ReactNode }) {
+export function PatientSearch({
+  locale,
+  onPick,
+  children,
+}: {
+  locale: Locale;
+  onPick?: (patient: Patient) => void;
+  children?: ReactNode;
+}) {
   const t = translator(locale);
   const [found, setFound] = useState<{ items: Patient[]; total: number } | null>(null);
   const [problem, setProblem] = useState("");
@@ -38,6 +50,12 @@ export function PatientSearch({ locale, choose, children }: { locale: Locale; ch
     start(async () => {
       const answer = await searchPatients(form);
       setProblem(answer.ok ? "" : answer.message);
+      const [only] = answer.ok ? answer.items : [];
+      if (onPick && only && answer.ok && answer.total === 1) {
+        setFound(null);
+        onPick(only);
+        return;
+      }
       setFound(answer.ok ? answer : null);
     });
   }
@@ -45,9 +63,9 @@ export function PatientSearch({ locale, choose, children }: { locale: Locale; ch
   return (
     <>
       <form key={generation} onSubmit={onSubmit} role="search" className="mb-2 grid items-end gap-3 sm:grid-cols-3 lg:flex lg:flex-wrap">
-        <TextField label={t("patients.search.name")} name="name" type="search" autoComplete="off" maxLength={120} className="lg:w-64" />
-        <TextField label={t("patients.search.document")} name="document_number" placeholder="1.020.304.050" autoComplete="off" maxLength={40} className="lg:w-44" />
-        <TextField label={t("patients.search.phone")} name="phone" type="tel" placeholder="300 111 2233" autoComplete="off" maxLength={40} className="lg:w-44" />
+        <TextField label={t("patients.search.name")} name="name" type="search" placeholder={t("patients.search.namePh")} autoComplete="off" maxLength={120} className="lg:w-64" />
+        <TextField label={t("patients.search.document")} name="document_number" placeholder={t("patients.search.documentPh")} autoComplete="off" maxLength={40} className="lg:w-44" />
+        <TextField label={t("patients.search.phone")} name="phone" type="tel" placeholder={t("patients.search.phonePh")} autoComplete="off" maxLength={40} className="lg:w-44" />
         <Button type="submit" disabled={pending}>
           {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Search className="size-4" aria-hidden />}
           {t("patients.search.submit")}
@@ -78,7 +96,7 @@ export function PatientSearch({ locale, choose, children }: { locale: Locale; ch
             {found.total} {t("patients.search.found")}
             {found.total > found.items.length ? `. ${t("patients.search.first").replace("{n}", String(found.items.length))}` : ""}
           </p>
-          <PatientTable patients={found.items} locale={locale} choose={choose} />
+          <PatientTable patients={found.items} locale={locale} onPick={onPick} />
         </>
       ) : (
         children
@@ -87,7 +105,71 @@ export function PatientSearch({ locale, choose, children }: { locale: Locale; ch
   );
 }
 
-export function PatientTable({ patients, locale, choose = false }: { patients: Patient[]; locale: Locale; choose?: boolean }) {
+export type ChosenPatient = Pick<Patient, "id" | "given_names" | "family_names" | "document_type" | "document_number_masked">;
+
+/** Who was chosen, and the way to choose somebody else. */
+export function PatientChosen({ patient, children }: { patient: ChosenPatient; children: ReactNode }) {
+  return (
+    <div className="bg-accent/40 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+      <div>
+        <p className="font-medium">
+          {patient.given_names} {patient.family_names}
+        </p>
+        <p className="text-muted-foreground font-mono text-xs">
+          {patient.document_type} {patient.document_number_masked}
+        </p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Narrows a list to one patient, found by name, document or phone. The address carries the
+ * patient's internal id and never what was typed.
+ */
+export function PatientFilter({
+  locale,
+  path,
+  query,
+  patient,
+  param = "patient",
+}: {
+  locale: Locale;
+  path: string;
+  /** The other filters of the page, which stay. */
+  query: Record<string, string | undefined>;
+  patient: ChosenPatient | null;
+  param?: string;
+}) {
+  const t = translator(locale);
+  const router = useRouter();
+  const href = (id?: string) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries({ ...query, [param]: id })) if (value) params.set(key, value);
+    return `${path}?${params}`;
+  };
+  if (!patient) return <PatientSearch locale={locale} onPick={(found) => router.push(href(found.id))} />;
+  return (
+    <div className="mb-6">
+      <PatientChosen patient={patient}>
+        <Link href={href()} className="text-primary text-sm hover:underline">
+          {t("patients.search.everyone")}
+        </Link>
+      </PatientChosen>
+    </div>
+  );
+}
+
+export function PatientTable({
+  patients,
+  locale,
+  onPick,
+}: {
+  patients: Patient[];
+  locale: Locale;
+  onPick?: (patient: Patient) => void;
+}) {
   const t = translator(locale);
   if (patients.length === 0) {
     return (
@@ -108,7 +190,7 @@ export function PatientTable({ patients, locale, choose = false }: { patients: P
             <TableHead>{t("patients.col.document")}</TableHead>
             <TableHead className="text-right">{t("patients.col.age")}</TableHead>
             <TableHead>{t("patients.col.mobile")}</TableHead>
-            {choose ? (
+            {onPick ? (
               <TableHead className="text-right">{t("appointments.col.actions")}</TableHead>
             ) : (
               <>
@@ -138,12 +220,15 @@ export function PatientTable({ patients, locale, choose = false }: { patients: P
               </TableCell>
               <TableCell className="text-muted-foreground text-right tabular-nums">{patient.age ?? "—"}</TableCell>
               <TableCell className="text-muted-foreground font-mono text-xs">{patient.phone_masked ?? "—"}</TableCell>
-              {choose ? (
+              {onPick ? (
                 <TableCell className="text-right">
-                  <Button asChild size="sm">
-                    <Link href={`/appointments/new?patient=${patient.id}`} aria-label={`${t("patients.choose")} ${patient.given_names} ${patient.family_names}`}>
-                      {t("patients.choose")}
-                    </Link>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => onPick(patient)}
+                    aria-label={`${t("patients.choose")} ${patient.given_names} ${patient.family_names}`}
+                  >
+                    {t("patients.choose")}
                   </Button>
                 </TableCell>
               ) : (

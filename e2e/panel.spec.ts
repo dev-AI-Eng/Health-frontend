@@ -63,6 +63,8 @@ async function book(page: Page, at: { doctor: string; date: string; time: string
   const people = await ask(page.request, "/review/patients", { limit: 20 });
   await page.goto(`/appointments/new?patient=${people.items[patient].id}`);
   await page.getByLabel("Médico", { exact: true }).selectOption(at.doctor);
+  await page.getByLabel("Sede", { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Tipo de cita").selectOption({ label: "Consulta general" });
   await page.getByLabel("Fecha", { exact: true }).fill(at.date);
   await page.getByLabel(/^Hora/).fill(at.time);
   if (override) await page.getByLabel(/Motivo, solo si/).fill(override);

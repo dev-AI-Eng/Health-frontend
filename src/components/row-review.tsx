@@ -58,7 +58,7 @@ export function RowCorrection({
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
 
-  const fields = Object.keys(row.values);
+  const fields = Object.keys(row.cells);
 
   return (
     <>
@@ -77,7 +77,14 @@ export function RowCorrection({
           </DialogHeader>
 
           <form
-            action={(form) =>
+            onSubmit={(event) => {
+              event.preventDefault();
+              // Only what the reviewer changed: a cell sent back as it was would be
+              // logged as an answer nobody gave.
+              const form = new FormData(event.currentTarget);
+              for (const field of fields) {
+                if (form.get(`cell.${field}`) === row.cells[field]) form.delete(`cell.${field}`);
+              }
               start(async () => {
                 const result = await action(form);
                 if (result.ok) {
@@ -86,8 +93,8 @@ export function RowCorrection({
                 } else {
                   toast.warning(result.message);
                 }
-              })
-            }
+              });
+            }}
             className="grid gap-4"
           >
             <input type="hidden" name="session_id" value={sessionId} />
@@ -113,7 +120,7 @@ export function RowCorrection({
                   <Input
                     id={`cell-${row.row_number}-${field}`}
                     name={`cell.${field}`}
-                    defaultValue={row.values[field] ?? ""}
+                    defaultValue={row.cells[field] ?? ""}
                     disabled={pending}
                     className="font-mono text-sm"
                   />

@@ -2,9 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, Clock } from "lucide-react";
 
 import { OverrideField } from "@/components/appointment-actions";
-import { BookingForm } from "@/components/forms";
+import { BookingForm } from "@/components/booking";
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
-import { PatientSearch } from "@/components/patients";
 import { Card, CardContent } from "@/components/ui/card";
 import { book } from "@/lib/actions";
 import { listAppointmentTypes, listDoctors, listLocations } from "@/lib/api";
@@ -12,12 +11,11 @@ import { getPatient } from "@/lib/api-import";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
-import { dayPart } from "@/lib/when";
 
 /** Rendered per request: the choices are the clinic's live doctors and sites. */
 export const dynamic = "force-dynamic";
 
-/** First who the appointment is for, by searching; then when and with whom. */
+/** Who the appointment is for, by searching, and when and with whom. */
 export default async function NewAppointmentPage({ searchParams }: { searchParams: Promise<{ patient?: string }> }) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
@@ -43,45 +41,20 @@ export default async function NewAppointmentPage({ searchParams }: { searchParam
         <ArrowLeft className="size-3.5" />
         {t("appointments.title")}
       </Link>
-      <PageHeading title={t("book.title")} subtitle={patient ? t("book.subtitle") : t("book.pickPatient")} />
+      <PageHeading title={t("book.title")} subtitle={t("book.subtitle")} />
 
       {missing ? (
         <Card className="py-0">
           <Empty>{missing}</Empty>
         </Card>
-      ) : !patient ? (
-        <PatientSearch locale={locale} choose />
       ) : (
         <>
           <Card>
-            <CardContent className="grid gap-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-                <div>
-                  <p className="font-medium">
-                    {patient.given_names} {patient.family_names}
-                  </p>
-                  <p className="text-muted-foreground font-mono text-xs">
-                    {patient.document_type} {patient.document_number_masked}
-                  </p>
-                </div>
-                <Link href="/appointments/new" className="text-primary text-sm hover:underline">
-                  {t("book.changePatient")}
-                </Link>
-              </div>
+            <CardContent>
               <BookingForm
                 action={book}
-                patientId={patient.id}
-                defaultDate={dayPart(new Date())}
-                labels={{
-                  doctor: t("book.doctor"),
-                  site: t("book.site"),
-                  type: t("book.type"),
-                  date: t("book.date"),
-                  time: t("book.time"),
-                  select: t("book.select"),
-                  minutes: t("book.minutes"),
-                  submit: t("action.book"),
-                }}
+                initialPatient={patient}
+                locale={locale}
                 // Only doctors who still take appointments.
                 doctors={doctors.items
                   .filter((doctor) => doctor.active)

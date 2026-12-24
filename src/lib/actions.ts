@@ -14,6 +14,7 @@ import { revalidatePath } from "next/cache";
 
 import { type ActionResult, attempt, optional, required } from "@/lib/action-result";
 import {
+  type Appointment,
   bookAppointment,
   cancelAppointment,
   confirmAppointment,
@@ -63,7 +64,7 @@ const minutes = (form: FormData): number => Number(required(form, "duration_minu
 
 // ------------------------------------------------------------- appointments
 
-export async function book(form: FormData): Promise<ActionResult> {
+export async function book(form: FormData): Promise<ActionResult & { booked?: Appointment }> {
   return attempt("No se pudo agendar la cita.", async ({ clinic }) => {
     const booked = await bookAppointment(clinic.id, {
       patient_id: required(form, "patient_id", "el paciente"),
@@ -76,7 +77,7 @@ export async function book(form: FormData): Promise<ActionResult> {
       // The same form sent twice returns the first appointment instead of booking another.
       idempotency_key: optional(form, "idempotency_key"),
     });
-    return done(`Cita agendada para ${booked.patient_name} con ${booked.doctor_name}.`);
+    return { ...done(`Cita agendada para ${booked.patient_name} con ${booked.doctor_name}.`), booked };
   });
 }
 
@@ -278,6 +279,12 @@ export async function correctImportRow(form: FormData): Promise<ActionResult> {
 
 // ---------------------------------------------------------------- simulator
 
+/** Whose phone it is: a patient picked from the list, or a number typed in. */
+const sender = (form: FormData) => {
+  const patient = optional(form, "patient_id");
+  return patient ? { patient_id: patient } : { sender_phone: required(form, "sender_phone", "el número del paciente") };
+};
+
 type TurnResult = { ok: true; message: string; turn: ConversationTurn } | Refused;
 
 /**
@@ -289,7 +296,7 @@ export async function simulateTurn(form: FormData): Promise<TurnResult> {
     ok: true as const,
     message: "",
     turn: await runConversationTurn(clinic.id, {
-      sender_phone: required(form, "sender_phone", "el número"),
+      ...sender(form),
       text: String(form.get("text") ?? ""),
     }),
   }));
@@ -300,6 +307,6 @@ export async function simulateClinicMessage(form: FormData): Promise<TurnResult>
   return attempt("No se pudo enviar el mensaje de la clínica.", async ({ clinic }) => ({
     ok: true as const,
     message: "",
-    turn: await sendClinicMessage(clinic.id, { sender_phone: required(form, "sender_phone", "el número") }),
+    turn: await sendClinicMessage(clinic.id, { ...sender(form), appointment_id: optional(form, "appointment_id") }),
   }));
 }

@@ -3,6 +3,7 @@ import { ArrowLeft, FileSearch } from "lucide-react";
 import { cn } from "cn";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { pageOf, Pager } from "@/components/pager";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -21,6 +22,8 @@ import { currentLocale } from "@/lib/locale";
 /** Rendered per request: the log changes as a reviewer answers questions. */
 export const dynamic = "force-dynamic";
 
+const SIZE = 200;
+
 /**
  * The transform log: every converted cell and the rule that produced it.
  *
@@ -36,14 +39,15 @@ export default async function TransformLogPage({
   searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; page?: string }>;
 }) {
-  const [{ sessionId }, { status }] = await Promise.all([params, searchParams]);
+  const [{ sessionId }, { status, page: asked }] = await Promise.all([params, searchParams]);
+  const page = pageOf(asked);
   const locale = await currentLocale();
   const t = translator(locale);
 
   const result = await load("import/log", (clinic) =>
-    listTransformLog(clinic.id, sessionId, { status, limit: 500 }),
+    listTransformLog(clinic.id, sessionId, { status, limit: SIZE, offset: (page - 1) * SIZE }),
   );
 
   if (!result.ok) {
@@ -163,6 +167,7 @@ export default async function TransformLogPage({
           </div>
         )}
       </Card>
+      <Pager page={page} size={SIZE} more={cells.length === SIZE} path={`/import/${sessionId}/log`} query={{ status }} locale={locale} />
     </div>
   );
 }

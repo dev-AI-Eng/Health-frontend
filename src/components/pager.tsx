@@ -11,19 +11,22 @@ export function Pager({
   page,
   size,
   total,
+  more = false,
   path,
   query,
   locale,
 }: {
   page: number;
   size: number;
-  total: number;
+  /** How many there are in all; left out where the API does not say, with `more` instead. */
+  total?: number;
+  more?: boolean;
   path: string;
   query: Record<string, string | undefined>;
   locale: Locale;
 }) {
   const t = translator(locale);
-  const pages = Math.max(1, Math.ceil(total / size));
+  const pages = total === undefined ? page + (more ? 1 : 0) : Math.max(1, Math.ceil(total / size));
   if (pages === 1) return null;
   const href = (to: number) => {
     const params = new URLSearchParams();
@@ -34,7 +37,7 @@ export function Pager({
   return (
     <nav className="mt-4 flex items-center justify-end gap-3">
       <span className="text-muted-foreground text-sm tabular-nums">
-        {page} / {pages}
+        {total === undefined ? page : `${page} / ${pages}`}
       </span>
       {page > 1 ? (
         <Button asChild variant="outline" size="sm">

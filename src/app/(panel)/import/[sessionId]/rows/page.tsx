@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle2, Info } from "lucide-react";
 import { cn } from "cn";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { pageOf, Pager } from "@/components/pager";
 import { RowCorrection, RowStatus } from "@/components/row-review";
 import { Card } from "@/components/ui/card";
 import {
@@ -14,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { correctImportRow } from "@/lib/actions";
-import { getImportSession, listImportRows } from "@/lib/api-import";
+import { getImportSession, listCanonicalFields, listImportRows } from "@/lib/api-import";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -22,34 +23,40 @@ import { currentLocale } from "@/lib/locale";
 /** Rendered per request: the rows change as a reviewer corrects them. */
 export const dynamic = "force-dynamic";
 
+const SIZE = 50;
+
 export default async function ImportRowsPage({
   params,
   searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ status?: string; sheet?: string }>;
+  searchParams: Promise<{ status?: string; sheet?: string; page?: string }>;
 }) {
   const [{ sessionId }, query] = await Promise.all([params, searchParams]);
   const locale = await currentLocale();
   const t = translator(locale);
   const status = query.status ?? "review";
+  const page = pageOf(query.page);
 
   const result = await load("import/rows", async (clinic) => {
-    const [session, rows] = await Promise.all([
+    const [session, rows, fields] = await Promise.all([
       getImportSession(clinic.id, sessionId),
       listImportRows(clinic.id, sessionId, {
         status,
         sheet: query.sheet,
-        limit: 200,
+        limit: SIZE,
+        offset: (page - 1) * SIZE,
       }),
+      listCanonicalFields(),
     ]);
-    return { session, rows };
+    return { session, rows, fields };
   });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { session, rows } = result.data;
+  const { session, rows, fields } = result.data;
+  const fieldLabel = new Map(fields.map((field) => [field.name, field.label]));
 
   const FILTERS = [
     { value: "review", label: t("import.review") },
@@ -145,14 +152,14 @@ export default async function ImportRowsPage({
                         }
                       />
                     </TableCell>
-                    <TableCell className="max-w-xs font-mono text-xs">
+                    <TableCell className="max-w-xs text-xs whitespace-normal">
                       {Object.entries(row.values)
                         .filter(([, value]) => value)
                         .slice(0, 3)
-                        .map(([key, value]) => `${key}=${value}`)
-                        .join("  ")}
+                        .map(([key, value]) => `${fieldLabel.get(key) ?? key}: ${value}`)
+                        .join(" · ")}
                     </TableCell>
-                    <TableCell className="max-w-sm text-xs">
+                    <TableCell className="max-w-sm text-xs whitespace-normal">
                       {[...row.errors, ...row.reviews].map((reason) => (
                         <p key={reason}>{reason}</p>
                       ))}
@@ -184,6 +191,14 @@ export default async function ImportRowsPage({
           </div>
         )}
       </Card>
+      <Pager
+        page={page}
+        size={SIZE}
+        more={rows.length === SIZE}
+        path={`/import/${sessionId}/rows`}
+        query={{ status, sheet: query.sheet }}
+        locale={locale}
+      />
 
       <p className="text-muted-foreground mt-4 flex items-start gap-2 text-sm">
         <Info className="mt-0.5 size-3.5 shrink-0" />

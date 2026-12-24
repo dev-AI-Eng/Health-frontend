@@ -13,7 +13,7 @@ import "server-only";
  * written here would be as useful to the person reading them.
  */
 
-import { type Appointment, type Doctor, get, type Patient, post, request } from "@/lib/api";
+import { type Appointment, type Doctor, get, type Page, type Patient, post, request } from "@/lib/api";
 
 // ========================================================== M1: the importer
 
@@ -106,6 +106,8 @@ export interface ImportRow {
   row_number: number;
   status: string;
   values: Record<string, string | null>;
+  /** The row's text under the file's own headings: what a correction names. */
+  cells: Record<string, string>;
   errors: string[];
   reviews: string[];
 }
@@ -128,6 +130,8 @@ export interface MappingProfile {
  */
 export interface CanonicalField {
   name: string;
+  /** Its name in Spanish, which is what a reviewer reads. */
+  label: string;
   entity: string;
   description: string;
   /** `required`, `optional`, or `recommended` -- the API's own word. */
@@ -139,7 +143,7 @@ export interface CanonicalField {
 /** The API's own shape: fields grouped under the entity they belong to. */
 type CanonicalFieldGroups = Record<
   string,
-  { name: string; requirement: string; description: string; examples?: string[]; aliases?: string[] }[]
+  { name: string; label: string; requirement: string; description: string; examples?: string[]; aliases?: string[] }[]
 >;
 
 export const getImportSession = (clinicId: string, sessionId: string) =>
@@ -291,7 +295,7 @@ export interface TransformCell {
 export const listTransformLog = (
   clinicId: string,
   sessionId: string,
-  params?: { status?: string; limit?: number },
+  params?: { status?: string; limit?: number; offset?: number },
 ) =>
   get<TransformCell[]>(`/onboarding/uploads/${sessionId}/transform-log`, {
     clinicId,
@@ -429,18 +433,20 @@ export interface ConversationTurn {
   patient_resolved: boolean;
   escalation_id: string | null;
   verified_facts: Record<string, string>;
+  /** The appointment the turn is about, as it stands after it. */
+  appointment: Appointment | null;
 }
 
+/** Whose phone a simulated message comes from: a number, or the one of a patient picked. */
+export type Sender = { sender_phone: string } | { patient_id: string };
+
 /**
- * Run one turn as a patient would send it.
- *
- * Takes a phone number rather than a patient id on purpose: the graph resolves
- * the patient from the number's blind index exactly as a real channel will, so
- * naming a patient directly would skip the step worth demonstrating.
+ * Run one turn as a patient would send it. A patient picked only names whose number it is:
+ * the graph still resolves who is writing from the number, exactly as a real channel does.
  */
 export const runConversationTurn = (
   clinicId: string,
-  body: { sender_phone: string; text: string },
+  body: Sender & { text: string },
 ) => post<ConversationTurn>("/review/conversation/turn", { clinicId, body });
 
 /**
@@ -448,7 +454,7 @@ export const runConversationTurn = (
  * until it has gone out, then the reminder. It opens the conversation the next
  * turns answer.
  */
-export const sendClinicMessage = (clinicId: string, body: { sender_phone: string }) =>
+export const sendClinicMessage = (clinicId: string, body: Sender & { appointment_id?: string }) =>
   post<ConversationTurn>("/review/conversation/reminder", { clinicId, body });
 
 // =============================== M4: management reporting
@@ -663,8 +669,8 @@ export const getPunctuality = (clinicId: string, range: ReportRange = {}) =>
 
 export const getFollowUp = (
   clinicId: string,
-  range: ReportRange & { response?: string; limit?: number } = {},
-) => get<FollowUpRow[]>("/review/reports/follow-up", { clinicId, params: range });
+  range: ReportRange & { response?: string; patient_id?: string; limit?: number; offset?: number } = {},
+) => get<Page<FollowUpRow>>("/review/reports/follow-up", { clinicId, params: range });
 
 /** Record check-in, start, end, attended or no-show. One button press. */
 export const recordAttendance = (clinicId: string, appointmentId: string, step: string) =>

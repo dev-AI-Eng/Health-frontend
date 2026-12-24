@@ -364,6 +364,7 @@ export const listAppointments = (
     offset?: number;
     status?: string;
     doctor_id?: string;
+    patient_id?: string;
     date_from?: string;
     date_to?: string;
   },
@@ -441,7 +442,7 @@ export interface Escalation {
 
 export const listEscalations = (
   clinicId: string,
-  params?: { status?: "open" | "resolved"; limit?: number; offset?: number },
+  params?: { status?: "open" | "resolved"; patient_id?: string; limit?: number; offset?: number },
 ) => get<Page<Escalation>>("/review/escalations", { clinicId, params });
 
 export const resolveEscalation = (clinicId: string, escalationId: string, note: string) =>
