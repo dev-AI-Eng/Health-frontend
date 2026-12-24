@@ -4,6 +4,7 @@ import { cn } from "cn";
 
 import { LiveUpdates } from "@/components/live";
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getFollowUp } from "@/lib/api-import";
+import { getFollowUp, getPatient } from "@/lib/api-import";
 import { translator, intlLocale } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -42,7 +43,7 @@ export const dynamic = "force-dynamic";
 export default async function FollowUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ response?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ response?: string; from?: string; to?: string; patient?: string }>;
 }) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
@@ -52,21 +53,27 @@ export default async function FollowUpPage({
   const from = query.from || ahead.start_date;
   const to = query.to || ahead.end_date;
 
-  const result = await load("follow-up", (clinic) =>
-    getFollowUp(clinic.id, {
-      start_date: from,
-      end_date: to,
-      // Defaults to the call list rather than to everything: that is the
-      // reason a receptionist opens this screen.
-      response: selected === "all" ? undefined : selected,
-      limit: 200,
-    }),
-  );
+  const result = await load("follow-up", async (clinic) => {
+    const [rows, patient] = await Promise.all([
+      getFollowUp(clinic.id, {
+        start_date: from,
+        end_date: to,
+        // Defaults to the call list rather than to everything: that is the
+        // reason a receptionist opens this screen.
+        response: selected === "all" ? undefined : selected,
+        patient_id: query.patient,
+        limit: 200,
+      }),
+      query.patient ? getPatient(clinic.id, query.patient) : null,
+    ]);
+    return { rows, patient };
+  });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const rows = result.data;
+  const { rows, patient } = result.data;
+  const only = query.patient ? `&patient=${query.patient}` : "";
 
   const FILTERS = [
     { value: "no_response", label: t("followUp.noResponse") },
@@ -106,6 +113,7 @@ export default async function FollowUpPage({
 
       <form method="get" className="mb-4 flex flex-wrap items-end gap-3">
         <input type="hidden" name="response" value={selected} />
+        {query.patient ? <input type="hidden" name="patient" value={query.patient} /> : null}
         <div className="grid gap-1.5">
           <Label htmlFor="from">{t("range.from")}</Label>
           <Input id="from" name="from" type="date" defaultValue={from} />
@@ -119,11 +127,18 @@ export default async function FollowUpPage({
         </Button>
       </form>
 
+      <PatientFilter
+        locale={locale}
+        path="/follow-up"
+        query={{ response: selected, from, to }}
+        patient={patient}
+      />
+
       <div className="mb-6 flex flex-wrap gap-2">
         {FILTERS.map((filter) => (
           <Link
             key={filter.value}
-            href={`/follow-up?response=${filter.value}&from=${from}&to=${to}`}
+            href={`/follow-up?response=${filter.value}&from=${from}&to=${to}${only}`}
             className={cn(
               "rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
               selected === filter.value

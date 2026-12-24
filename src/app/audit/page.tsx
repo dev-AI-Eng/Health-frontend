@@ -4,6 +4,7 @@ import { FileCheck2, Loader2, Lock, ShieldAlert, ShieldCheck } from "lucide-reac
 import { cn } from "cn";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { listAuditLog, verifyAuditChain, type ChainVerification } from "@/lib/api-import";
+import { getPatient, listAuditLog, verifyAuditChain, type ChainVerification } from "@/lib/api-import";
 import { intlLocale, translator, type CopyKey, type Locale, type T } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -118,8 +119,12 @@ async function ChainStatus({ locale }: { locale: Locale }) {
   );
 }
 
-export default async function AuditPage() {
-  const [locale, role] = await Promise.all([currentLocale(), currentRole()]);
+export default async function AuditPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ patient?: string }>;
+}) {
+  const [locale, role, query] = await Promise.all([currentLocale(), currentRole(), searchParams]);
   const t = translator(locale);
 
   // The log names patients, so it is an administrator's screen. Refused here
@@ -148,12 +153,18 @@ export default async function AuditPage() {
   // check walks the entire log -- that is what makes it a verification rather
   // than a sample -- so it takes about ten seconds at 56,000 entries and grows
   // with the log. Awaiting both would hold the whole page behind the slow one.
-  const result = await load("audit", () => listAuditLog({ limit: 100 }));
+  const result = await load("audit", async (clinic) => {
+    const [page, patient] = await Promise.all([
+      listAuditLog({ limit: 100, patient_id: query.patient }),
+      query.patient ? getPatient(clinic.id, query.patient) : null,
+    ]);
+    return { page, patient };
+  });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const page = result.data;
+  const { page, patient } = result.data;
   const nf = new Intl.NumberFormat(intlLocale(locale));
   const when = new Intl.DateTimeFormat(intlLocale(locale), {
     day: "2-digit",
@@ -177,6 +188,8 @@ export default async function AuditPage() {
       <Suspense fallback={<ChainPending label={t("audit.verifying")} />}>
         <ChainStatus locale={locale} />
       </Suspense>
+
+      <PatientFilter locale={locale} path="/audit" query={{}} patient={patient} />
 
       <Card className="overflow-hidden py-0">
         {page.items.length === 0 ? (

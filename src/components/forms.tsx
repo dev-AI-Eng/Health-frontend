@@ -347,9 +347,12 @@ export function BookingForm({
   locations,
   types,
   defaultDate,
+  chosenPatient,
   labels,
 }: {
   action: Action;
+  /** The patient found by the search above the form, already selected. */
+  chosenPatient?: string;
   patients: Choice[];
   doctors: Choice[];
   locations: Choice[];
@@ -359,7 +362,7 @@ export function BookingForm({
 }) {
   const [pending, start] = useTransition();
   const [typeId, setTypeId] = useState(types[0]?.id ?? "");
-  const [patientId, setPatientId] = useState("");
+  const [patientId, setPatientId] = useState(chosenPatient ?? "");
   const [doctorId, setDoctorId] = useState("");
   const [locationId, setLocationId] = useState(locations[0]?.id ?? "");
   // Bumped on success to remount the date and time inputs, which resets them

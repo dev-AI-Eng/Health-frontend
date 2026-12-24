@@ -3,6 +3,7 @@ import { ArrowLeft, Clock } from "lucide-react";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
 import { BookingForm } from "@/components/forms";
+import { PatientFilter } from "@/components/patients";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   listAppointmentTypes,
@@ -10,6 +11,7 @@ import {
   listLocations,
   listPatients,
 } from "@/lib/api";
+import { getPatient } from "@/lib/api-import";
 import { book } from "@/lib/actions";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
@@ -23,25 +25,30 @@ function todayInBogota(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 }
 
-export default async function NewAppointmentPage() {
-  const locale = await currentLocale();
+export default async function NewAppointmentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ patient?: string }>;
+}) {
+  const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
 
   const result = await load("appointments/new", async (clinic) => {
     // In parallel: none of them depends on another.
-    const [patients, doctors, locations, types] = await Promise.all([
+    const [patients, doctors, locations, types, chosen] = await Promise.all([
       listPatients(clinic.id, { limit: 200 }),
       listDoctors(clinic.id, { limit: 100 }),
       listLocations(clinic.id),
       listAppointmentTypes(clinic.id),
+      query.patient ? getPatient(clinic.id, query.patient) : null,
     ]);
-    return { patients, doctors, locations, types };
+    return { patients, doctors, locations, types, chosen };
   });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { patients, doctors, locations, types } = result.data;
+  const { patients, doctors, locations, types, chosen } = result.data;
 
   const missing =
     locations.length === 0
@@ -64,13 +71,17 @@ export default async function NewAppointmentPage() {
 
       <PageHeading title={t("book.title")} subtitle={t("book.subtitle")} />
 
+      <PatientFilter locale={locale} path="/appointments/new" query={{}} patient={chosen} />
+
       <Card>
         <CardContent>
           {missing ? (
             <Empty>{missing}</Empty>
           ) : (
             <BookingForm
+              key={chosen?.id}
               action={book}
+              chosenPatient={chosen?.id}
               defaultDate={todayInBogota()}
               labels={{
                 patient: t("book.patient"),
@@ -84,7 +95,7 @@ export default async function NewAppointmentPage() {
                 submit: t("action.book"),
                 submitting: t("action.booking"),
               }}
-              patients={patients.items.map((p) => ({
+              patients={(chosen ? [chosen] : patients.items).map((p) => ({
                 id: p.id,
                 label: `${p.given_names} ${p.family_names}`,
                 hint: `${p.document_type} ${p.document_number_masked}`,

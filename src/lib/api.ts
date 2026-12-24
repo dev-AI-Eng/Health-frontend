@@ -381,13 +381,14 @@ export const getSummary = (clinicId: string) => get<Summary>("/review/summary", 
  */
 export const listPatients = (
   clinicId: string,
-  params?: { limit?: number; offset?: number; phone?: string; documentNumber?: string },
+  params?: { limit?: number; offset?: number; name?: string; phone?: string; documentNumber?: string },
 ) =>
   get<Page<Patient>>("/review/patients", {
     clinicId,
     params: {
       limit: params?.limit,
       offset: params?.offset,
+      name: params?.name,
       phone: params?.phone,
       document_number: params?.documentNumber,
     },
@@ -398,7 +399,7 @@ export const listDoctors = (clinicId: string, params?: { limit?: number; offset?
 
 export const listAppointments = (
   clinicId: string,
-  params?: { limit?: number; offset?: number; status?: string },
+  params?: { limit?: number; offset?: number; status?: string; patient_id?: string },
 ) => get<Page<Appointment>>("/review/appointments", { clinicId, params });
 
 // ------------------------------------------------- reference data for booking
@@ -457,7 +458,7 @@ export interface Escalation {
 
 export const listEscalations = (
   clinicId: string,
-  params?: { status?: "open" | "resolved"; limit?: number; offset?: number },
+  params?: { status?: "open" | "resolved"; patient_id?: string; limit?: number; offset?: number },
 ) => get<Page<Escalation>>("/review/escalations", { clinicId, params });
 
 export const resolveEscalation = (clinicId: string, escalationId: string) =>

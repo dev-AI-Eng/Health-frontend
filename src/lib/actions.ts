@@ -24,8 +24,10 @@ import {
   bookAppointment,
   cancelAppointment,
   confirmHold,
+  listPatients,
   rescheduleAppointment,
   resolveEscalation,
+  type Patient,
 } from "@/lib/api";
 import {
   correctRow,
@@ -395,5 +397,27 @@ export async function simulateClinicMessage(
     return { ok: true, message: "", turn };
   } catch (error) {
     return failure(error, "No se pudo enviar el mensaje de la clínica.");
+  }
+}
+
+/**
+ * Look a patient up. An action and not a page address: what is typed here is a name, a phone
+ * or a document, and an address is kept in the browser's history and in a server's log.
+ */
+export async function searchPatients(
+  form: FormData,
+): Promise<{ ok: true; items: Patient[]; total: number } | { ok: false; message: string }> {
+  const typed = (field: string) => String(form.get(field) ?? "").trim() || undefined;
+  try {
+    const clinic = await currentClinic();
+    const found = await listPatients(clinic.id, {
+      name: typed("name"),
+      documentNumber: typed("document_number"),
+      phone: typed("phone"),
+      limit: 50,
+    });
+    return { ok: true, items: found.items, total: found.total };
+  } catch (error) {
+    return { ok: false, message: failure(error, "No se pudo buscar.").message };
   }
 }

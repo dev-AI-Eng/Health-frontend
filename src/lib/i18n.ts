@@ -102,20 +102,28 @@ const COPY = {
   "patients.col.email": ["Correo", "Email"],
   "patients.col.eps": ["EPS", "Insurer (EPS)"],
   "patients.col.secondary": ["Contacto alterno", "Alternate contact"],
+  "patients.search.name": ["Nombre", "Name"],
+  "patients.search.found": ["resultados", "results"],
+  "patients.search.first": ["Se muestran los primeros {n}. Escriba más del nombre para encontrar a los demás.", "Showing the first {n}. Type more of the name to find the rest."],
+  "patients.choose": ["Elegir", "Choose"],
+  "patients.search.namePh": ["Escriba el nombre", "Type the name"],
+  "patients.search.documentPh": ["Escriba el documento", "Type the document"],
+  "patients.search.phonePh": ["Escriba el celular", "Type the mobile"],
+  "patients.search.everyone": ["Ver todos los pacientes", "Show every patient"],
   "patients.search.document": ["Documento", "Document"],
   "patients.search.phone": ["Celular", "Mobile"],
   "patients.search.submit": ["Buscar", "Search"],
   "patients.search.clear": ["Limpiar", "Clear"],
-  // Said on the screen, not left to be discovered: the match is exact because
-  // names and identifiers are encrypted, and a receptionist who types half a
+  // Said on the screen, not left to be discovered: a document or a phone is
+  // matched in full because both are encrypted, and a receptionist who types half a
   // number and sees nobody would otherwise conclude the patient is missing.
   "patients.search.hint": [
-    "La búsqueda es exacta: escriba el número completo, con o sin puntos, pero sin espacios ni guiones. Los pasaportes y permisos pueden llevar letras. Todavía no se puede buscar por nombre.",
-    "Search is exact: type the full number, with or without dots, but no spaces or dashes. Passports and permits may contain letters. Searching by name is not available yet.",
+    "El nombre puede ir incompleto y sin tildes. El documento y el celular se buscan completos: el documento sin espacios ni guiones.",
+    "The name may be partial and without accents. Document and mobile are matched in full: the document without spaces or dashes.",
   ],
   "patients.noMatch": [
-    "Ningún paciente coincide con esa búsqueda. Verifique que el número esté completo.",
-    "No patient matches that search. Check that the number is complete.",
+    "Ningún paciente coincide. Revise lo que escribió.",
+    "No patient matches. Check what you typed.",
   ],
   "patients.minor": ["menor", "minor"],
 
@@ -125,6 +133,9 @@ const COPY = {
     "Todavía no hay médicos registrados.",
     "No doctors registered yet.",
   ],
+  "doctors.search": ["Buscar médico", "Find a doctor"],
+  "doctors.searchPh": ["Escriba el nombre, la especialidad, el celular o el correo", "Type the name, specialty, mobile or email"],
+  "doctors.noneMatch": ["Ningún médico coincide. Revise lo que escribió.", "No doctor matches. Check what you typed."],
   "doctors.col.doctor": ["Médico", "Doctor"],
   "doctors.col.phone": ["Celular", "Mobile"],
   "doctors.col.secondaryPhone": ["Teléfono 2", "Second phone"],
@@ -493,6 +504,7 @@ const COPY = {
     "Esta lista nombra varios pacientes juntos, así que requiere una sesión de administrador.",
     "This list names several patients together, so it requires an administrator session.",
   ],
+  "handsets.noneMatch": ["Este paciente no comparte su teléfono.", "This patient does not share their phone."],
   "handsets.none": [
     "Ningún teléfono está compartido entre pacientes.",
     "No phone is shared between patients.",

@@ -2,10 +2,11 @@ import Link from "next/link";
 import { Info, Lock, PhoneCall, Users } from "lucide-react";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { listSharedHandsets } from "@/lib/api-import";
+import { getPatient, listSharedHandsets } from "@/lib/api-import";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -24,8 +25,12 @@ export const dynamic = "force-dynamic";
  * Administrator-only, like the audit log: a row here names several patients
  * together, which is more than a single patient's own record discloses.
  */
-export default async function HandsetsPage() {
-  const [locale, role] = await Promise.all([currentLocale(), currentRole()]);
+export default async function HandsetsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ patient?: string }>;
+}) {
+  const [locale, role, query] = await Promise.all([currentLocale(), currentRole(), searchParams]);
   const t = translator(locale);
 
   if (role !== "admin") {
@@ -49,20 +54,31 @@ export default async function HandsetsPage() {
     );
   }
 
-  const result = await load("handsets", (clinic) => listSharedHandsets(clinic.id));
+  const result = await load("handsets", async (clinic) => {
+    const [all, patient] = await Promise.all([
+      listSharedHandsets(clinic.id),
+      query.patient ? getPatient(clinic.id, query.patient) : null,
+    ]);
+    return { all, patient };
+  });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const handsets = result.data;
+  const { all, patient } = result.data;
+  const handsets = patient
+    ? all.filter((handset) => handset.members.some((member) => member.patient_id === patient.id))
+    : all;
 
   return (
     <>
       <PageHeading title={t("handsets.title")} subtitle={t("handsets.subtitle")} />
 
+      <PatientFilter locale={locale} path="/handsets" query={{}} patient={patient} />
+
       {handsets.length === 0 ? (
         <Card className="py-0">
-          <Empty icon={<PhoneCall className="size-5" />}>{t("handsets.none")}</Empty>
+          <Empty icon={<PhoneCall className="size-5" />}>{t(patient ? "handsets.noneMatch" : "handsets.none")}</Empty>
         </Card>
       ) : (
         <div className="space-y-3">

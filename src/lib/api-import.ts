@@ -792,7 +792,7 @@ export const getPunctuality = (clinicId: string, range: ReportRange = {}) =>
 
 export const getFollowUp = (
   clinicId: string,
-  range: ReportRange & { response?: string; limit?: number } = {},
+  range: ReportRange & { response?: string; patient_id?: string; limit?: number } = {},
 ) => get<FollowUpRow[]>("/review/reports/follow-up", { clinicId, params: range });
 
 /** Record check-in, start, end or no-show. One button press. */

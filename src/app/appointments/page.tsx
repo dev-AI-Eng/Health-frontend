@@ -4,6 +4,7 @@ import { CalendarDays, CalendarPlus } from "lucide-react";
 import { ApiFailure, Empty, PageHeading, StatusBadge } from "@/components/page";
 import { ConfirmAction, RescheduleDialog } from "@/components/forms";
 import { LiveUpdates } from "@/components/live";
+import { PatientFilter } from "@/components/patients";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { cancel, confirm, reschedule } from "@/lib/actions";
 import { listAppointments } from "@/lib/api";
+import { getPatient } from "@/lib/api-import";
 import { intlLocale, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -41,17 +43,25 @@ const TIME_PART = new Intl.DateTimeFormat("en-GB", {
   hour12: false,
 });
 
-export default async function AppointmentsPage() {
-  const locale = await currentLocale();
+export default async function AppointmentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ patient?: string }>;
+}) {
+  const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
-  const result = await load("appointments", (clinic) =>
-    listAppointments(clinic.id, { limit: 50 }),
-  );
+  const result = await load("appointments", async (clinic) => {
+    const [page, patient] = await Promise.all([
+      listAppointments(clinic.id, { limit: 50, patient_id: query.patient }),
+      query.patient ? getPatient(clinic.id, query.patient) : null,
+    ]);
+    return { page, patient };
+  });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const page = result.data;
+  const { page, patient } = result.data;
   const nf = new Intl.NumberFormat(intlLocale(locale));
 
   /**
@@ -94,6 +104,8 @@ export default async function AppointmentsPage() {
           </div>
         }
       />
+
+      <PatientFilter locale={locale} path="/appointments" query={{}} patient={patient} />
 
       <Card className="overflow-hidden py-0">
         {page.items.length === 0 ? (

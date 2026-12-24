@@ -3,10 +3,12 @@ import { cn } from "cn";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
 import { ConfirmAction } from "@/components/forms";
+import { PatientFilter } from "@/components/patients";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { resolve } from "@/lib/actions";
 import { listEscalations } from "@/lib/api";
+import { getPatient } from "@/lib/api-import";
 import { intlLocale, translator, type CopyKey, type T } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -44,17 +46,25 @@ function reasonLabel(reason: string, t: T): string {
     : reason;
 }
 
-export default async function EscalationsPage() {
-  const locale = await currentLocale();
+export default async function EscalationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ patient?: string }>;
+}) {
+  const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
-  const result = await load("escalations", (clinic) =>
-    listEscalations(clinic.id, { limit: 100 }),
-  );
+  const result = await load("escalations", async (clinic) => {
+    const [page, patient] = await Promise.all([
+      listEscalations(clinic.id, { limit: 100, patient_id: query.patient }),
+      query.patient ? getPatient(clinic.id, query.patient) : null,
+    ]);
+    return { page, patient };
+  });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const page = result.data;
+  const { page, patient } = result.data;
   const open = page.items.filter((e) => e.status === "open");
   const done = page.items.filter((e) => e.status === "resolved");
 
@@ -86,6 +96,8 @@ export default async function EscalationsPage() {
           <p className="text-muted-foreground text-sm">{t("pending.explainer")}</p>
         </CardContent>
       </Card>
+
+      <PatientFilter locale={locale} path="/escalations" query={{}} patient={patient} />
 
       {page.items.length === 0 ? (
         <Card className="py-0">
