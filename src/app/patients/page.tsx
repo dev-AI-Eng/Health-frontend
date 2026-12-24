@@ -76,7 +76,7 @@ export default async function PatientsPage({
             id="document_number"
             name="document_number"
             defaultValue={documentNumber}
-            placeholder="1.020.304.050"
+            placeholder="Escriba el documento"
             autoComplete="off"
             className="w-48"
           />
@@ -89,7 +89,7 @@ export default async function PatientsPage({
             type="tel"
             inputMode="tel"
             defaultValue={phone}
-            placeholder="300 111 2233"
+            placeholder="Escriba el celular"
             autoComplete="off"
             className="w-48"
           />

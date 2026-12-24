@@ -118,6 +118,8 @@ export interface ImportRow {
   row_number: number;
   status: string;
   values: Record<string, string | null>;
+  /** The row's text under the file's own headings: what a correction names. */
+  cells: Record<string, string>;
   errors: string[];
   reviews: string[];
 }
@@ -140,6 +142,8 @@ export interface MappingProfile {
  */
 export interface CanonicalField {
   name: string;
+  /** Its name in Spanish, which is what a reviewer reads. */
+  label: string;
   entity: string;
   description: string;
   /** `required`, `optional`, or `recommended` -- the API's own word. */
@@ -151,7 +155,7 @@ export interface CanonicalField {
 /** The API's own shape: fields grouped under the entity they belong to. */
 type CanonicalFieldGroups = Record<
   string,
-  { name: string; requirement: string; description: string; examples?: string[]; aliases?: string[] }[]
+  { name: string; label: string; requirement: string; description: string; examples?: string[]; aliases?: string[] }[]
 >;
 
 export const getImportSession = (clinicId: string, sessionId: string) =>

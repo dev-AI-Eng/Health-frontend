@@ -118,10 +118,10 @@ export async function book(form: FormData): Promise<ActionResult> {
         required(form, "time", "la hora"),
       ),
       duration_minutes: minutes,
-      // The form's own idempotency key. A double-clicked submit, or a retry
-      // after a dropped connection, returns the first appointment rather than
-      // creating a second one for the same patient.
-      idempotency_key: `form-${form.get("patient_id")}-${form.get("date")}-${form.get("time")}`,
+      // A double-clicked submit, or a retry after a dropped connection, returns the
+      // first appointment rather than creating a second one. The key is the form's own:
+      // made from the patient and the hour, it refused the same hour after a cancellation.
+      idempotency_key: `form-${form.get("booking_key")}-${form.get("patient_id")}-${form.get("date")}-${form.get("time")}`,
     });
 
     revalidatePath("/appointments");
@@ -327,8 +327,8 @@ export async function correctImportRow(form: FormData): Promise<ActionResult> {
       return { ok: false, message: "El número de fila no es válido." };
     }
 
-    // Keyed by the canonical field, and only the cells that were filled in:
-    // sending an empty one would overwrite a value the reviewer left alone.
+    // Keyed by the file's own heading, which is what the API asks for, and only
+    // the cells that were filled in: an empty one is no answer.
     const cells: Record<string, string> = {};
     for (const [key, value] of form.entries()) {
       if (key.startsWith("cell.") && typeof value === "string" && value !== "") {

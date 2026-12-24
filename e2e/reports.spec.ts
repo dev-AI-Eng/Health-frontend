@@ -82,6 +82,18 @@ test.describe("the follow-up list", () => {
     await expect(page.getByText(/Estos son los pacientes a quienes llamar/)).toBeVisible();
   });
 
+  test("it lists the appointments to come, and the dates can be changed", async ({ page }) => {
+    await page.goto("/follow-up?response=all");
+    // The seeded clinic has appointments on the coming weekdays; the list used to end today.
+    await expect(page.locator("tbody tr").first()).toBeVisible();
+
+    await page.getByLabel("Desde").fill("2020-01-01");
+    await page.getByLabel("Hasta").fill("2020-01-31");
+    await page.getByRole("button", { name: "Aplicar" }).click();
+    await expect(page.getByText(/Ninguna cita en estas fechas/)).toBeVisible();
+    await expect(page).toHaveURL(/response=all/);
+  });
+
   test("all four states can be filtered", async ({ page }) => {
     await page.goto("/follow-up");
 
@@ -119,7 +131,7 @@ test.describe("the follow-up list", () => {
 
   test("both screens are reachable from the sidebar", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Informes" }).click();
+    await page.getByRole("link", { name: "Informes", exact: true }).first().click();
     await expect(page).toHaveURL(/\/reports/);
 
     await page.getByRole("link", { name: "Seguimiento" }).click();

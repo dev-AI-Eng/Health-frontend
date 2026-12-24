@@ -28,7 +28,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 
 import { requireAdminPassword, signInAsAdmin } from "./auth";
 
-const API = "http://127.0.0.1:8000";
+const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 
 /**
  * A time no other run has used, and one the clinic actually offers.
@@ -102,7 +102,7 @@ test.describe("reading", () => {
     await expect(page.getByText("Modo de datos sintéticos")).toBeVisible();
     // Scoped to the stat card: "Pacientes" is also a nav link.
     await expect(page.getByRole("main").getByText("Pacientes", { exact: true })).toBeVisible();
-    await expect(page.getByText("Citas por estado")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Estado actual de las citas del periodo" })).toBeVisible();
   });
 
   test("patients are listed with their identifiers masked", async ({ page }) => {
@@ -177,20 +177,16 @@ test.describe("booking", () => {
     const cid = await clinicId(request);
     const slot = freeSlot();
 
-    const submit = async () => {
-      await submitBooking(page, slot);
-      await expect(page.getByText(/Cita agendada para/)).toBeVisible({ timeout: 20000 });
-    };
-
-    await submit();
+    await submitBooking(page, slot);
+    await expect(page.getByText(/Cita agendada para/)).toBeVisible({ timeout: 20000 });
     const afterFirst = await (
       await request.get(`${API}/review/appointments?clinic_id=${cid}&limit=1`)
     ).json();
 
-    // The same patient, date and time again: a double-submitted form, or a
-    // retry after a dropped connection. It must not cost the patient a second
-    // appointment.
-    await submit();
+    // The same patient, date and time from a form opened again: refused, because
+    // the hour is taken. It must not cost the patient a second appointment.
+    await submitBooking(page, slot);
+    await expect(page.getByText(/ocupado/)).toBeVisible({ timeout: 20000 });
     const afterSecond = await (
       await request.get(`${API}/review/appointments?clinic_id=${cid}&limit=1`)
     ).json();
@@ -208,6 +204,20 @@ test.describe("booking", () => {
     // and the screen has to say so rather than show a server error.
     await submitBooking(page, slot, 1);
     await expect(page.getByText(/ocupado/)).toBeVisible({ timeout: 20000 });
+  });
+
+  test("a refused booking keeps what was chosen, and only the date needs changing", async ({
+    page,
+  }) => {
+    const slot = freeSlot();
+    await submitBooking(page, { date: "2024-01-15", time: slot.time });
+    await expect(page.getByText(/ya pasó/)).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('input[name="time"]')).toHaveValue(slot.time);
+    await expect(page.getByLabel("Paciente", { exact: true })).not.toContainText("Seleccione");
+
+    await page.locator('input[name="date"]').fill(slot.date);
+    await page.getByRole("button", { name: /Agendar/ }).click();
+    await expect(page.getByText(/Cita agendada para/)).toBeVisible({ timeout: 20000 });
   });
 
   test("the form cannot be submitted until every field is chosen", async ({ page }) => {

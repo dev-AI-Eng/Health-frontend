@@ -5,7 +5,10 @@ import { cn } from "cn";
 import { LiveUpdates } from "@/components/live";
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -18,6 +21,7 @@ import { getFollowUp } from "@/lib/api-import";
 import { translator, intlLocale } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
+import { nextDays } from "@/lib/report-range";
 
 /** Rendered per request: who has answered changes through the day. */
 export const dynamic = "force-dynamic";
@@ -43,11 +47,15 @@ export default async function FollowUpPage({
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
   const selected = query.response ?? "no_response";
+  // Looks ahead: these are people to call about an appointment still to come.
+  const ahead = nextDays(31);
+  const from = query.from || ahead.start_date;
+  const to = query.to || ahead.end_date;
 
   const result = await load("follow-up", (clinic) =>
     getFollowUp(clinic.id, {
-      start_date: query.from,
-      end_date: query.to,
+      start_date: from,
+      end_date: to,
       // Defaults to the call list rather than to everything: that is the
       // reason a receptionist opens this screen.
       response: selected === "all" ? undefined : selected,
@@ -96,11 +104,26 @@ export default async function FollowUpPage({
         />
       </div>
 
+      <form method="get" className="mb-4 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="response" value={selected} />
+        <div className="grid gap-1.5">
+          <Label htmlFor="from">{t("range.from")}</Label>
+          <Input id="from" name="from" type="date" defaultValue={from} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="to">{t("range.to")}</Label>
+          <Input id="to" name="to" type="date" defaultValue={to} />
+        </div>
+        <Button type="submit" variant="outline">
+          {t("range.apply")}
+        </Button>
+      </form>
+
       <div className="mb-6 flex flex-wrap gap-2">
         {FILTERS.map((filter) => (
           <Link
             key={filter.value}
-            href={`/follow-up?response=${filter.value}`}
+            href={`/follow-up?response=${filter.value}&from=${from}&to=${to}`}
             className={cn(
               "rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
               selected === filter.value

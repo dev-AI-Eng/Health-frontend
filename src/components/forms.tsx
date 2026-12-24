@@ -18,7 +18,7 @@
  * them.
  */
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { CalendarPlus, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -365,6 +365,9 @@ export function BookingForm({
   // Bumped on success to remount the date and time inputs, which resets them
   // without making the whole form controlled.
   const [generation, setGeneration] = useState(0);
+  // One per booking: a second click or a retry returns the same appointment, and
+  // booking the same hour again after a cancellation is a new one.
+  const key = useRef("");
 
   const duration =
     types.find((type) => type.id === typeId)?.durationMinutes ??
@@ -375,16 +378,23 @@ export function BookingForm({
 
   return (
     <form
-      action={(form) =>
+      // Not `action`: React empties a form after its action, refused or not, and a
+      // wrong time then cost everything else already chosen.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        key.current ||= crypto.randomUUID();
+        form.set("booking_key", key.current);
         start(async () => {
           const result = await action(form);
           report(result);
           if (result.ok) {
+            key.current = "";
             setPatientId("");
             setGeneration((n) => n + 1);
           }
-        })
-      }
+        });
+      }}
       className="grid gap-5"
     >
       {/* The Select components are controlled, so their values travel in hidden

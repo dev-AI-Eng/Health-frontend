@@ -14,7 +14,7 @@ export default defineConfig({
   reporter: [["list"]],
   timeout: 60_000,
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000",
     // A failing write is the interesting case, so keep the evidence.
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

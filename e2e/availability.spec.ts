@@ -13,7 +13,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 
 import { requireAdminPassword, signInAsAdmin } from "./auth";
 
-const API = "http://127.0.0.1:8000";
+const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 const MESSY = path.join(__dirname, "9_hoja_recepcion.xlsx");
 
 async function clinicId(request: APIRequestContext): Promise<string> {

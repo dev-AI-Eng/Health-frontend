@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { correctImportRow } from "@/lib/actions";
-import { getImportSession, listImportRows } from "@/lib/api-import";
+import { getImportSession, listCanonicalFields, listImportRows } from "@/lib/api-import";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -35,21 +35,23 @@ export default async function ImportRowsPage({
   const status = query.status ?? "review";
 
   const result = await load("import/rows", async (clinic) => {
-    const [session, rows] = await Promise.all([
+    const [session, rows, fields] = await Promise.all([
       getImportSession(clinic.id, sessionId),
       listImportRows(clinic.id, sessionId, {
         status,
         sheet: query.sheet,
         limit: 200,
       }),
+      listCanonicalFields(),
     ]);
-    return { session, rows };
+    return { session, rows, fields };
   });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { session, rows } = result.data;
+  const { session, rows, fields } = result.data;
+  const fieldLabel = new Map(fields.map((field) => [field.name, field.label]));
 
   const FILTERS = [
     { value: "review", label: t("import.review") },
@@ -145,14 +147,14 @@ export default async function ImportRowsPage({
                         }
                       />
                     </TableCell>
-                    <TableCell className="max-w-xs font-mono text-xs">
+                    <TableCell className="max-w-xs text-xs whitespace-normal">
                       {Object.entries(row.values)
                         .filter(([, value]) => value)
                         .slice(0, 3)
-                        .map(([key, value]) => `${key}=${value}`)
-                        .join("  ")}
+                        .map(([key, value]) => `${fieldLabel.get(key) ?? key}: ${value}`)
+                        .join(" · ")}
                     </TableCell>
-                    <TableCell className="max-w-sm text-xs">
+                    <TableCell className="max-w-sm text-xs whitespace-normal">
                       {[...row.errors, ...row.reviews].map((reason) => (
                         <p key={reason}>{reason}</p>
                       ))}
