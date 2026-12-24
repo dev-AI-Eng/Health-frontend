@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AlertTriangle, EyeOff, Inbox, ShieldCheck } from "lucide-react";
+import { AlertTriangle, EyeOff, Inbox, Lock } from "lucide-react";
 import { cn } from "cn";
 
 import { Badge } from "@/components/ui/badge";
@@ -147,38 +147,33 @@ export function Empty({ children, icon }: { children: ReactNode; icon?: ReactNod
 }
 
 /**
- * Says whether the identifiers on this screen are masked, and why.
- *
- * Shown on every screen that renders a document number or a phone. A
- * receptionist seeing `******8842` should know that is masking rather than bad
- * data, and an administrator seeing a full cédula should know the view was
- * recorded — before they look, not after.
+ * Says that the identifiers on this screen are masked, so a receptionist seeing `******8842`
+ * knows it is masking rather than bad data.
  */
-export function MaskNotice({ masked, locale }: { masked: boolean; locale: Locale }) {
+export function MaskNotice({ locale }: { locale: Locale }) {
   const t = translator(locale);
   return (
-    <Card
-      className={cn(
-        "mb-6",
-        masked ? "bg-muted/40" : "border-teal-200 bg-teal-50/60 dark:border-teal-900 dark:bg-teal-950/30",
-      )}
-    >
-      <CardContent className="flex items-start gap-3 py-1">
-        {masked ? (
-          <EyeOff className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-        ) : (
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-teal-700 dark:text-teal-300" />
-        )}
-        <div className="min-w-0 text-sm">
-          <span className="font-medium">
-            {masked ? t("mask.masked") : t("mask.unmasked")}
-          </span>{" "}
-          <span className="text-muted-foreground">
-            {masked ? t("mask.maskedHint") : t("mask.unmaskedHint")}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+    <p className="text-muted-foreground mb-6 flex items-start gap-2 text-sm">
+      <EyeOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>
+        <span className="text-foreground font-medium">{t("mask.masked")}</span> {t("mask.maskedHint")}
+      </span>
+    </p>
+  );
+}
+
+/**
+ * What a member of staff sees on an administrator's page. The API refuses the data on its own
+ * account; this says why, to somebody who followed a link.
+ */
+export function AdminOnly({ title, locale }: { title: string; locale: Locale }) {
+  return (
+    <>
+      <PageHeading title={title} />
+      <Card className="py-0">
+        <Empty icon={<Lock className="size-5" />}>{translator(locale)("auth.adminOnly")}</Empty>
+      </Card>
+    </>
   );
 }
 

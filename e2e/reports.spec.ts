@@ -118,11 +118,11 @@ test.describe("the follow-up list", () => {
   });
 
   test("both screens are reachable from the sidebar", async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("link", { name: "Informes" }).click();
+    await page.goto("/overview");
+    await page.getByRole("link", { name: "Informes", exact: true }).click();
     await expect(page).toHaveURL(/\/reports/);
 
-    await page.getByRole("link", { name: "Seguimiento" }).click();
+    await page.getByRole("link", { name: "Seguimiento", exact: true }).click();
     await expect(page).toHaveURL(/\/follow-up/);
   });
 });

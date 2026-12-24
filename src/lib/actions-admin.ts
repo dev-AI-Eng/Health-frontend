@@ -1,0 +1,135 @@
+"use server";
+
+/** What only the clinic's administration does. The API refuses anybody else on its own account. */
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+
+import { type ActionResult, attempt, optional, required } from "@/lib/action-result";
+import {
+  approveExport,
+  changeUser,
+  type Invitation,
+  inviteUser,
+  linkExport,
+  rejectExport,
+  requestExport,
+  resetUser,
+  saveSettings,
+} from "@/lib/api-panel";
+
+type Refused = { ok: false; message: string; requestId?: string };
+export type InvitationResult =
+  | { ok: true; message: string; name: string; link: string; expiresAt: string }
+  | Refused;
+
+function done(message: string): { ok: true; message: string } {
+  revalidatePath("/", "layout");
+  return { ok: true, message };
+}
+
+/** The link to activate an account. The secret goes after the `#`, which no server receives. */
+async function invitation({ user, activation_token, activation_expires_at }: Invitation): Promise<InvitationResult> {
+  const sent = await headers();
+  const host = sent.get("x-forwarded-host") ?? sent.get("host") ?? "";
+  const scheme = sent.get("x-forwarded-proto") ?? "http";
+  return {
+    ...done("Cuenta lista. Copie el enlace: se muestra una sola vez."),
+    name: user.full_name,
+    link: `${scheme}://${host}/activate#${activation_token}`,
+    expiresAt: activation_expires_at,
+  };
+}
+
+export async function invite(form: FormData): Promise<InvitationResult> {
+  return attempt("No se pudo crear la cuenta.", async ({ clinic }) =>
+    invitation(
+      await inviteUser(clinic.id, {
+        full_name: required(form, "full_name", "el nombre"),
+        email: required(form, "email", "el correo"),
+        role: required(form, "role", "el rol"),
+      }),
+    ) as Promise<Extract<InvitationResult, { ok: true }>>,
+  );
+}
+
+export async function resetAccess(form: FormData): Promise<InvitationResult> {
+  return attempt("No se pudo restablecer el acceso.", async ({ clinic }) =>
+    invitation(await resetUser(clinic.id, required(form, "user_id", "la cuenta"))) as Promise<
+      Extract<InvitationResult, { ok: true }>
+    >,
+  );
+}
+
+const CHANGED = {
+  disable: "Cuenta cerrada. Sus sesiones terminaron.",
+  enable: "Cuenta reabierta.",
+  role: "Rol cambiado.",
+} as const;
+
+export async function changeAccount(form: FormData): Promise<ActionResult> {
+  return attempt("No se pudo cambiar la cuenta.", async ({ clinic }) => {
+    const change = required(form, "change", "el cambio") as keyof typeof CHANGED;
+    if (!(change in CHANGED)) return { ok: false as const, message: "Ese cambio no existe." };
+    await changeUser(clinic.id, required(form, "user_id", "la cuenta"), change, optional(form, "role"));
+    return done(CHANGED[change]);
+  });
+}
+
+export async function saveClinic(form: FormData): Promise<ActionResult> {
+  return attempt("No se pudo guardar la configuración.", async ({ clinic }) => {
+    await saveSettings(clinic.id, {
+      phone: required(form, "phone", "el teléfono de la clínica"),
+      arrive_minutes_early: Number(required(form, "arrive_minutes_early", "los minutos de anticipación")),
+      sms_enabled: form.get("sms_enabled") !== null,
+      export_second_approver: form.get("export_second_approver") !== null,
+      locations: [...form.keys()]
+        .filter((key) => key.startsWith("address."))
+        .map((key) => ({ id: key.slice("address.".length), address: optional(form, key) ?? "" })),
+    });
+    return done("Configuración guardada.");
+  });
+}
+
+export async function askExport(form: FormData): Promise<ActionResult> {
+  return attempt("No se pudo pedir la exportación.", async ({ clinic }) => {
+    const asked = await requestExport(clinic.id, {
+      starts_on: required(form, "starts_on", "la fecha inicial"),
+      ends_on: required(form, "ends_on", "la fecha final"),
+      format: required(form, "format", "el formato"),
+      reason_code: required(form, "reason_code", "el motivo"),
+      justification: required(form, "justification", "la justificación"),
+      ticket_reference: required(form, "ticket_reference", "la referencia"),
+      password: required(form, "password", "su contraseña"),
+      code: required(form, "code", "el código"),
+    });
+    return done(
+      asked.status === "pending_approval"
+        ? "Exportación pedida. Falta que otra persona de la administración la apruebe."
+        : "Exportación pedida. El archivo estará listo en unos minutos.",
+    );
+  });
+}
+
+export async function decideExport(form: FormData): Promise<ActionResult> {
+  return attempt("No se pudo registrar la decisión.", async ({ clinic }) => {
+    const id = required(form, "export_id", "la exportación");
+    if (form.get("decision") === "reject") {
+      await rejectExport(clinic.id, id);
+      return done("Exportación rechazada.");
+    }
+    await approveExport(clinic.id, id, {
+      password: required(form, "password", "su contraseña"),
+      code: required(form, "code", "el código"),
+    });
+    return done("Exportación aprobada. El archivo estará listo en unos minutos.");
+  });
+}
+
+/** A key for one download, that works once and for a few minutes. */
+export async function openExport(id: string): Promise<{ ok: true; token: string } | Refused> {
+  return attempt("No se pudo preparar la descarga.", async ({ clinic }) => ({
+    ok: true as const,
+    token: (await linkExport(clinic.id, id)).token,
+  }));
+}

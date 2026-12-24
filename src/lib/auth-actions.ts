@@ -1,92 +1,143 @@
 "use server";
 
 /**
- * Sign in and out.
+ * Signing in and out, and one's own account.
  *
- * The password is posted to a Server Action rather than to the API from the
- * browser, for the same reason every other write goes this way: the API is not
- * reachable from a page. It also means the password never appears in a URL or
- * in the browser's network log against a cross-origin request.
- *
- * The API's `Set-Cookie` is passed through rather than reconstructed. It
- * decides the name, the lifetime and the flags; copying those here would mean
- * two places disagreeing about a security boundary the first time one changes.
+ * The browser posts to this server and never to the API, so a password is only ever in the
+ * body of a request to the site the person is looking at.
  */
 
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
-import { signInUpstream, signOutUpstream } from "@/lib/api";
+import { type ActionResult, attempt, optional } from "@/lib/action-result";
+import { ApiError, post, request, send } from "@/lib/api";
 import { SESSION_COOKIE_NAME } from "@/lib/constants";
-import { translator, type Locale } from "@/lib/i18n";
+import { spanishOf } from "@/lib/errors";
+import { translator } from "@/lib/i18n";
 import { currentLocale } from "@/lib/locale";
+import { nextPath } from "@/lib/next-path";
 
-export type AuthResult = { ok: boolean; message: string };
-
-/** Pull one cookie's value out of a `Set-Cookie` header. */
-function cookieValue(setCookie: string, name: string): string | null {
-  const match = new RegExp(`(?:^|,\s*)${name}=([^;]*)`).exec(setCookie);
-  return match ? match[1] : null;
-}
-
-export async function signIn(form: FormData): Promise<AuthResult> {
-  const locale: Locale = await currentLocale();
-  const t = translator(locale);
-  const password = form.get("password");
-
-  if (typeof password !== "string" || password === "") {
-    return { ok: false, message: t("auth.wrongPassword") };
-  }
-
-  try {
-    const upstream = await signInUpstream(password);
-    if (!upstream.ok) {
-      return { ok: false, message: t("auth.wrongPassword") };
-    }
-
-    const token = upstream.setCookie
-      ? cookieValue(upstream.setCookie, SESSION_COOKIE_NAME)
-      : null;
-    if (!token) {
-      // The API said yes but sent no cookie, which it should never do. Failing
-      // here rather than reporting success keeps the screen honest: without the
-      // cookie the next request is staff again.
-      console.error("[auth] sign-in succeeded with no session cookie");
-      return { ok: false, message: t("auth.notConfigured") };
-    }
-
+/**
+ * Hand the API's session cookie to the browser, with the attributes the API gave it: the API
+ * decides how long it lasts and whether it needs https.
+ */
+async function keepCookie(response: Response): Promise<void> {
+  for (const line of response.headers.getSetCookie()) {
+    const [pair = "", ...rest] = line.split(";").map((part) => part.trim());
+    const [name, value] = [pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)];
+    if (name !== SESSION_COOKIE_NAME) continue;
+    const attributes = new Map(
+      rest.map((part) => {
+        const [key = "", given = ""] = part.split("=");
+        return [key.toLowerCase(), given];
+      }),
+    );
     (await cookies()).set({
-      name: SESSION_COOKIE_NAME,
-      value: token,
+      name,
+      value,
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      // Mirrors the API's own reasoning: a `secure` cookie is never stored
-      // over http on loopback, which would look like a broken login.
-      secure: process.env.NODE_ENV === "production",
+      secure: attributes.has("secure"),
+      maxAge: Number(attributes.get("max-age") ?? 0),
     });
-
-    revalidatePath("/", "layout");
-    return { ok: true, message: t("auth.signedIn") };
-  } catch (error) {
-    console.error(`[auth] ${error instanceof Error ? error.message : String(error)}`);
-    return { ok: false, message: t("error.title") };
   }
 }
 
-export async function signOut(): Promise<AuthResult> {
-  const t = translator(await currentLocale());
-  const store = await cookies();
+function refused(error: unknown): { ok: false; message: string } {
+  // The status and not the body: this log must never hold what somebody typed.
+  console.error(`[auth] ${error instanceof ApiError ? error.message : String(error)}`);
+  return { ok: false, message: spanishOf(error) };
+}
 
-  // Told to the API first, while the cookie still exists to prove who is
-  // asking. The token is a signed HMAC rather than a stored record, so the
-  // local delete below is what actually ends the session; this call is here
-  // because the API set the cookie and owns clearing it. It cannot fail the
-  // sign-out: an unreachable API must not leave somebody signed in.
-  const token = store.get(SESSION_COOKIE_NAME)?.value;
-  await signOutUpstream(token ? `${SESSION_COOKIE_NAME}=${token}` : undefined);
+export async function signIn(form: FormData): Promise<ActionResult> {
+  try {
+    await keepCookie(
+      await send("/auth/sign-in", {
+        method: "POST",
+        body: { email: optional(form, "email") ?? "", password: String(form.get("password") ?? "") },
+      }),
+    );
+    return { ok: true, message: "" };
+  } catch (error) {
+    return refused(error);
+  }
+}
 
-  store.delete(SESSION_COOKIE_NAME);
-  revalidatePath("/", "layout");
-  return { ok: true, message: t("auth.signedOut") };
+export async function confirmCode(form: FormData): Promise<ActionResult> {
+  try {
+    await keepCookie(
+      await send("/auth/second-factor", { method: "POST", body: { code: optional(form, "code") ?? "" } }),
+    );
+  } catch (error) {
+    return refused(error);
+  }
+  redirect(nextPath(form.get("next")));
+}
+
+export async function signOut(idle = false): Promise<void> {
+  try {
+    await request("/auth/session", { method: "DELETE" });
+  } catch (error) {
+    // An API that does not answer must not leave somebody signed in on this computer. The
+    // session it still holds ends by itself after 60 minutes without use.
+    refused(error);
+  }
+  (await cookies()).delete(SESSION_COOKIE_NAME);
+  redirect(idle ? "/sign-in?idle=1" : "/sign-in");
+}
+
+/** Whose account an activation link opens, and the second factor to enrol. */
+export interface Enrolment {
+  full_name: string;
+  email: string;
+  clinic_name: string;
+  totp_secret: string;
+  totp_qr: string;
+}
+
+export async function openActivation(
+  token: string,
+): Promise<{ ok: true; enrolment: Enrolment } | { ok: false; message: string }> {
+  try {
+    return { ok: true, enrolment: await post<Enrolment>("/auth/activation", { body: { token } }) };
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+/** Both boxes the same, or the sentence that says they are not. */
+async function newPassword(form: FormData): Promise<string | { ok: false; message: string }> {
+  const password = String(form.get("password") ?? "");
+  if (password === String(form.get("repeat") ?? "")) return password;
+  return { ok: false, message: translator(await currentLocale())("password.mismatch") };
+}
+
+export async function completeActivation(form: FormData): Promise<ActionResult> {
+  const password = await newPassword(form);
+  if (typeof password !== "string") return password;
+  try {
+    await post("/auth/activation/complete", {
+      body: { token: String(form.get("token") ?? ""), password, code: optional(form, "code") ?? "" },
+    });
+    return { ok: true, message: translator(await currentLocale())("activate.done") };
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+export async function changePassword(form: FormData): Promise<ActionResult> {
+  const password = await newPassword(form);
+  if (typeof password !== "string") return password;
+  return attempt("No se pudo cambiar la contraseña.", async () => {
+    await post("/auth/password", {
+      body: {
+        current_password: String(form.get("current") ?? ""),
+        code: optional(form, "code") ?? "",
+        new_password: password,
+      },
+    });
+    return { ok: true, message: translator(await currentLocale())("account.changed") };
+  });
 }

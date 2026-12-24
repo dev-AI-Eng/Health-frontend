@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Slot } from "@/lib/api-import";
+import { dayTime } from "@/lib/when";
 
 export interface SlotFinderLabels {
   from: string;
@@ -74,15 +75,7 @@ export function SlotFinder({
   const [typeId, setTypeId] = useState(types[0]?.id ?? "");
   const [slots, setSlots] = useState<Slot[] | null>(null);
 
-  const when = new Intl.DateTimeFormat("es-CO", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "America/Bogota",
-  });
+  const when = dayTime("es");
 
   return (
     <Card>

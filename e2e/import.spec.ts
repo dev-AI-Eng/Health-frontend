@@ -20,18 +20,12 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { requireAdminPassword, signInAsAdmin } from "./auth";
+import { API, clinicId } from "./auth";
 
-const API = "http://127.0.0.1:8000";
 const CLEAN = path.join(__dirname, "1_clean_ips.xlsx");
 const MESSY = path.join(__dirname, "9_hoja_recepcion.xlsx");
-
-async function clinicId(request: APIRequestContext): Promise<string> {
-  const clinics = await (await request.get(`${API}/review/clinics`)).json();
-  return clinics[0].id;
-}
 
 test.describe("the importer", () => {
   test("a clean export reads, reports its columns, and imports", async ({
@@ -166,45 +160,6 @@ test.describe("the importer", () => {
 
     // Every column confirmed from the profile rather than freshly matched.
     await expect(page.getByText(/Mapeo reutilizado|confirmed/).first()).toBeVisible();
-  });
-});
-
-test.describe("the audit log", () => {
-  test("a receptionist is refused and told why", async ({ page }) => {
-    await page.goto("/audit");
-
-    await expect(page.getByText(/requiere una sesión de administrador/)).toBeVisible();
-    // Not hidden: somebody following a link learns why rather than meeting a
-    // blank page, and the page refuses on its own account rather than relying
-    // on the sidebar having omitted the link.
-    //
-    // Scoped to `main`: the header carries its own "Ingresar" link, so the
-    // bare role selector matches two elements.
-    await expect(page.getByRole("main").getByRole("link", { name: "Ingresar" })).toBeVisible();
-  });
-
-  test("an administrator sees the log and the chain verification", async ({ page }) => {
-    requireAdminPassword();
-    await signInAsAdmin(page);
-
-    await page.goto("/audit");
-
-    // The integrity guarantee, verified rather than asserted in a document.
-    await expect(page.getByText("Cadena íntegra")).toBeVisible();
-    await expect(page.getByText(/registros verificados/)).toBeVisible();
-    // And the disclosures the unmasked reads above produced.
-    await expect(page.getByText("revelación").first()).toBeVisible();
-  });
-
-  test("the audit link appears only for an administrator", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByRole("link", { name: "Bitácora" })).toHaveCount(0);
-
-    requireAdminPassword();
-    await signInAsAdmin(page);
-
-    await page.goto("/");
-    await expect(page.getByRole("link", { name: "Bitácora" })).toBeVisible();
   });
 });
 

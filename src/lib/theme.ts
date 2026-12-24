@@ -2,10 +2,9 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
-export type Theme = "light" | "dark";
+import { THEME_COOKIE_NAME } from "@/lib/constants";
 
-/** The cookie the toggle sets. Read on the server so the first paint is right. */
-export const THEME_COOKIE = "dashboard_theme";
+export type Theme = "light" | "dark";
 
 /**
  * Which theme this request renders in.
@@ -15,5 +14,5 @@ export const THEME_COOKIE = "dashboard_theme";
  * has not chosen is better served by the brighter of the two.
  */
 export async function currentTheme(): Promise<Theme> {
-  return (await cookies()).get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
+  return (await cookies()).get(THEME_COOKIE_NAME)?.value === "dark" ? "dark" : "light";
 }

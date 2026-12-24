@@ -1,0 +1,10 @@
+# Only what the build reads, so a file with a secret stays out until somebody names it here.
+*
+!src
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!components.json
+!server-tls.mjs
+!healthcheck.mjs

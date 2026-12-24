@@ -54,3 +54,6 @@ next-env.d.ts
 # every value in them is invented.
 /e2e/*.xlsx
 /e2e/*.csv
+
+# The accounts and sessions the browser tests create.
+/e2e/.auth/

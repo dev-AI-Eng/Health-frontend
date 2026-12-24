@@ -18,10 +18,12 @@
  * them.
  */
 
-import { useState, useTransition } from "react";
-import { CalendarPlus, Check, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { type FormEvent, type ReactNode, useRef, useState, useTransition } from "react";
+import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { SelectField, TextField } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,18 +33,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import type { ActionResult } from "@/lib/actions";
+import type { ActionResult } from "@/lib/action-result";
 
-type Action = (form: FormData) => Promise<ActionResult>;
+export type Action = (form: FormData) => Promise<ActionResult>;
 
 /**
  * Show an action's outcome.
@@ -52,7 +45,7 @@ type Action = (form: FormData) => Promise<ActionResult>;
  * The request id goes in the description, where it can be read out over the
  * phone without dominating the message.
  */
-function report(result: ActionResult) {
+export function report(result: ActionResult) {
   if (result.ok) {
     toast.success(result.message, { icon: <Check className="size-4" /> });
     return;
@@ -62,82 +55,104 @@ function report(result: ActionResult) {
   });
 }
 
-/** A plain action button: one click, one outcome. */
-export function ActionButton({
-  action,
-  fields,
-  label,
-  pendingLabel,
-  variant = "outline",
-}: {
-  action: Action;
-  fields: Record<string, string>;
-  label: string;
-  pendingLabel: string;
-  variant?: "outline" | "ghost" | "secondary" | "default";
-}) {
+/** Submit a form to an action, keeping what was typed when the answer is no. */
+export function useAction(action: Action, done?: () => void) {
   const [pending, start] = useTransition();
+  return {
+    pending,
+    // Not the form's `action`: React empties the fields after one of those, refused or not.
+    onSubmit: (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      start(async () => {
+        const result = await action(form);
+        report(result);
+        if (result.ok) done?.();
+      });
+    },
+  };
+}
 
+/** The button that sends a form: says it is working, and cannot be pressed twice. */
+export function SubmitButton({
+  pending,
+  label,
+  destructive = false,
+  className,
+}: {
+  pending: boolean;
+  label: string;
+  destructive?: boolean;
+  className?: string;
+}) {
   return (
-    <Button
-      type="button"
-      variant={variant}
-      size="sm"
-      disabled={pending}
-      onClick={() => {
-        const form = new FormData();
-        for (const [key, value] of Object.entries(fields)) form.set(key, value);
-        start(async () => report(await action(form)));
-      }}
-    >
-      {pending ? (
-        <>
-          <Loader2 className="size-3.5 animate-spin" />
-          {pendingLabel}
-        </>
-      ) : (
-        label
-      )}
+    <Button type="submit" disabled={pending} variant={destructive ? "destructive" : "default"} className={className}>
+      {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+      {label}
     </Button>
   );
 }
 
-/**
- * An action that asks first, in a dialog that names what it will affect.
- *
- * Replaces `window.confirm`. The difference that matters is not the styling:
- * it is that this can show the patient's name and the appointment time, so the
- * person clicking knows which of twelve rows they are about to change.
- */
-export function ConfirmAction({
+/** A form that stays on the page. */
+export function PageForm({
   action,
-  fields,
-  label,
-  pendingLabel,
-  title,
-  description,
-  confirmLabel,
-  cancelLabel,
-  destructive = false,
+  submit,
+  children,
+  reset = false,
 }: {
   action: Action;
-  fields: Record<string, string>;
+  submit: string;
+  children: ReactNode;
+  /** Empties the fields once it worked: a password, a code. */
+  reset?: boolean;
+}) {
+  const [generation, setGeneration] = useState(0);
+  const { pending, onSubmit } = useAction(action, () => reset && setGeneration((n) => n + 1));
+  return (
+    <form key={generation} onSubmit={onSubmit} className="grid gap-4">
+      {children}
+      <SubmitButton pending={pending} label={submit} className="justify-self-start" />
+    </form>
+  );
+}
+
+/**
+ * An action that asks first, in a dialog that names what it will affect, with whatever fields
+ * it needs. It can show the patient's name and the appointment time, so the person clicking
+ * knows which of twelve rows they are about to change.
+ */
+export function FormDialog({
+  action,
+  fields = {},
+  label,
+  title,
+  description,
+  submit,
+  cancel,
+  destructive = false,
+  variant = "outline",
+  children,
+}: {
+  action: Action;
+  /** What travels with the form and is not asked. */
+  fields?: Record<string, string | number>;
   label: string;
-  pendingLabel: string;
   title: string;
   description: string;
-  confirmLabel: string;
-  cancelLabel: string;
+  submit: string;
+  cancel: string;
   destructive?: boolean;
+  variant?: "outline" | "default" | "ghost";
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
+  const { pending, onSubmit } = useAction(action, () => setOpen(false));
 
   return (
     <>
       <Button
         type="button"
-        variant={destructive ? "ghost" : "outline"}
+        variant={destructive ? "ghost" : variant}
         size="sm"
         onClick={() => setOpen(true)}
         className={destructive ? "text-destructive hover:text-destructive" : undefined}
@@ -146,161 +161,21 @@ export function ConfirmAction({
       </Button>
 
       <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={() => setOpen(false)}
-            >
-              {cancelLabel}
-            </Button>
-            <Button
-              type="button"
-              variant={destructive ? "destructive" : "default"}
-              disabled={pending}
-              onClick={() => {
-                const form = new FormData();
-                for (const [key, value] of Object.entries(fields)) form.set(key, value);
-                start(async () => {
-                  report(await action(form));
-                  setOpen(false);
-                });
-              }}
-            >
-              {pending ? (
-                <>
-                  <Loader2 className="size-3.5 animate-spin" />
-                  {pendingLabel}
-                </>
-              ) : (
-                confirmLabel
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-/** The words a reschedule dialog shows. Passed in: the copy lives on the server. */
-export interface WhenLabels {
-  trigger: string;
-  title: string;
-  description: string;
-  date: string;
-  time: string;
-  submit: string;
-  submitting: string;
-  cancel: string;
-}
-
-/**
- * Move an appointment to a new time.
- *
- * A dialog rather than a row that expands. The previous version put date and
- * time inputs inside a table cell, which made the row three lines tall and the
- * whole table jump when it opened.
- *
- * Native `date` and `time` inputs rather than a picker library: the browser's
- * own controls already speak the user's locale, handle the keyboard, and work
- * on a phone.
- */
-export function RescheduleDialog({
-  action,
-  appointmentId,
-  durationMinutes,
-  defaultDate,
-  defaultTime,
-  labels,
-}: {
-  action: Action;
-  appointmentId: string;
-  durationMinutes: number;
-  defaultDate: string;
-  defaultTime: string;
-  labels: WhenLabels;
-}) {
-  const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
-
-  return (
-    <>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        {labels.trigger}
-      </Button>
-
-      <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{labels.title}</DialogTitle>
-            <DialogDescription>{labels.description}</DialogDescription>
-          </DialogHeader>
-
-          <form
-            action={(form) =>
-              start(async () => {
-                const result = await action(form);
-                report(result);
-                if (result.ok) setOpen(false);
-              })
-            }
-            className="grid gap-4"
-          >
-            <input type="hidden" name="appointment_id" value={appointmentId} />
-            <input type="hidden" name="duration_minutes" value={durationMinutes} />
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-2">
-                <Label htmlFor={`date-${appointmentId}`}>{labels.date}</Label>
-                <Input
-                  id={`date-${appointmentId}`}
-                  type="date"
-                  name="date"
-                  required
-                  defaultValue={defaultDate}
-                  disabled={pending}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`time-${appointmentId}`}>{labels.time}</Label>
-                <Input
-                  id={`time-${appointmentId}`}
-                  type="time"
-                  name="time"
-                  required
-                  step={300}
-                  defaultValue={defaultTime}
-                  disabled={pending}
-                />
-              </div>
-            </div>
-
+          <form onSubmit={onSubmit} className="grid gap-4">
+            {Object.entries(fields).map(([name, value]) => (
+              <input key={name} type="hidden" name={name} value={value} />
+            ))}
+            {children}
             <DialogFooter className="gap-2 sm:gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() => setOpen(false)}
-              >
-                {labels.cancel}
+              <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>
+                {cancel}
               </Button>
-              <Button type="submit" disabled={pending}>
-                {pending ? (
-                  <>
-                    <Loader2 className="size-3.5 animate-spin" />
-                    {labels.submitting}
-                  </>
-                ) : (
-                  labels.submit
-                )}
-              </Button>
+              <SubmitButton pending={pending} label={submit} destructive={destructive} />
             </DialogFooter>
           </form>
         </DialogContent>
@@ -309,214 +184,74 @@ export function RescheduleDialog({
   );
 }
 
-/** One option in a picker. */
 export interface Choice {
-  id: string;
+  value: string;
   label: string;
-  hint?: string;
-}
-
-/** The words the booking form shows. */
-export interface BookingLabels {
-  patient: string;
-  doctor: string;
-  site: string;
-  type: string;
-  date: string;
-  time: string;
-  select: string;
-  minutes: string;
-  submit: string;
-  submitting: string;
 }
 
 /**
- * The new-appointment form.
+ * The new-appointment form, for a patient already chosen.
  *
  * Duration follows the appointment type rather than being typed: how long a
  * consultation takes is the clinic's decision, and letting a receptionist set
  * it is how a 20-minute appointment lands in a 10-minute slot.
- *
- * Cleared on success so the next patient can be booked straight away, which is
- * what somebody working through a queue of calls actually does.
  */
 export function BookingForm({
   action,
-  patients,
+  patientId,
   doctors,
   locations,
   types,
   defaultDate,
   labels,
+  children,
 }: {
   action: Action;
-  patients: Choice[];
+  patientId: string;
   doctors: Choice[];
   locations: Choice[];
-  types: (Choice & { durationMinutes: number })[];
+  types: (Choice & { minutes: number })[];
   defaultDate: string;
-  labels: BookingLabels;
+  labels: Record<"doctor" | "site" | "type" | "date" | "time" | "select" | "minutes" | "submit", string>;
+  /** The box for a time outside the doctor's hours. */
+  children?: ReactNode;
 }) {
-  const [pending, start] = useTransition();
-  const [typeId, setTypeId] = useState(types[0]?.id ?? "");
-  const [patientId, setPatientId] = useState("");
-  const [doctorId, setDoctorId] = useState("");
-  const [locationId, setLocationId] = useState(locations[0]?.id ?? "");
-  // Bumped on success to remount the date and time inputs, which resets them
-  // without making the whole form controlled.
-  const [generation, setGeneration] = useState(0);
-
-  const duration =
-    types.find((type) => type.id === typeId)?.durationMinutes ??
-    types[0]?.durationMinutes ??
-    20;
-
-  const ready = patientId !== "" && doctorId !== "" && locationId !== "" && typeId !== "";
+  const router = useRouter();
+  const [typeId, setTypeId] = useState(types[0]?.value ?? "");
+  // Names this form and not only its contents: sent twice it books once, and the same time
+  // booked again after a cancellation is a new appointment.
+  const nonce = useRef("");
+  const { pending, onSubmit } = useAction(
+    (form) => {
+      nonce.current ||= crypto.randomUUID();
+      form.set("idempotency_key", `form-${nonce.current}-${form.get("doctor_id")}-${form.get("date")}-${form.get("time")}`);
+      return action(form);
+    },
+    () => router.push("/appointments"),
+  );
+  const minutes = types.find((type) => type.value === typeId)?.minutes ?? 20;
 
   return (
-    <form
-      action={(form) =>
-        start(async () => {
-          const result = await action(form);
-          report(result);
-          if (result.ok) {
-            setPatientId("");
-            setGeneration((n) => n + 1);
-          }
-        })
-      }
-      className="grid gap-5"
-    >
-      {/* The Select components are controlled, so their values travel in hidden
-          inputs: a Radix select is a button and a listbox, not a native one. */}
+    <form onSubmit={onSubmit} className="grid gap-5">
       <input type="hidden" name="patient_id" value={patientId} />
-      <input type="hidden" name="doctor_id" value={doctorId} />
-      <input type="hidden" name="location_id" value={locationId} />
-      <input type="hidden" name="appointment_type_id" value={typeId} />
-      <input type="hidden" name="duration_minutes" value={duration} />
-
+      <input type="hidden" name="duration_minutes" value={minutes} />
       <div className="grid gap-5 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor="patient">{labels.patient}</Label>
-          <Select value={patientId} onValueChange={setPatientId} disabled={pending}>
-            <SelectTrigger id="patient" className="w-full">
-              <SelectValue placeholder={labels.select} />
-            </SelectTrigger>
-            <SelectContent>
-              {patients.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  <span>{p.label}</span>
-                  {p.hint ? (
-                    <span className="text-muted-foreground ml-2 font-mono text-xs">
-                      {p.hint}
-                    </span>
-                  ) : null}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="doctor">{labels.doctor}</Label>
-          <Select value={doctorId} onValueChange={setDoctorId} disabled={pending}>
-            <SelectTrigger id="doctor" className="w-full">
-              <SelectValue placeholder={labels.select} />
-            </SelectTrigger>
-            <SelectContent>
-              {doctors.map((d) => (
-                <SelectItem key={d.id} value={d.id}>
-                  <span>{d.label}</span>
-                  {d.hint ? (
-                    <span className="text-muted-foreground ml-2 text-xs">{d.hint}</span>
-                  ) : null}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="site">{labels.site}</Label>
-          <Select value={locationId} onValueChange={setLocationId} disabled={pending}>
-            <SelectTrigger id="site" className="w-full">
-              <SelectValue placeholder={labels.select} />
-            </SelectTrigger>
-            <SelectContent>
-              {locations.map((l) => (
-                <SelectItem key={l.id} value={l.id}>
-                  {l.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="appointment-type">{labels.type}</Label>
-          <Select value={typeId} onValueChange={setTypeId} disabled={pending}>
-            <SelectTrigger id="appointment-type" className="w-full">
-              <SelectValue placeholder={labels.select} />
-            </SelectTrigger>
-            <SelectContent>
-              {types.map((type) => (
-                <SelectItem key={type.id} value={type.id}>
-                  {type.label}
-                  <span className="text-muted-foreground ml-2 text-xs">
-                    {type.durationMinutes} {labels.minutes}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="date">{labels.date}</Label>
-          <Input
-            key={`date-${generation}`}
-            id="date"
-            type="date"
-            name="date"
-            required
-            defaultValue={defaultDate}
-            disabled={pending}
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="time">{labels.time}</Label>
-          <Input
-            key={`time-${generation}`}
-            id="time"
-            type="time"
-            name="time"
-            required
-            step={300}
-            defaultValue="09:00"
-            disabled={pending}
-          />
-        </div>
+        <SelectField label={labels.doctor} name="doctor_id" required defaultValue="" options={[{ value: "", label: labels.select }, ...doctors]} />
+        <SelectField label={labels.site} name="location_id" required options={locations} />
+        <SelectField
+          label={labels.type}
+          name="appointment_type_id"
+          required
+          value={typeId}
+          onChange={(event) => setTypeId(event.target.value)}
+          options={types.map((type) => ({ value: type.value, label: `${type.label} · ${type.minutes} ${labels.minutes}` }))}
+        />
+        <span className="hidden sm:block" />
+        <TextField label={labels.date} name="date" type="date" required defaultValue={defaultDate} />
+        <TextField label={labels.time} name="time" type="time" required step={300} defaultValue="09:00" />
       </div>
-
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={pending || !ready}>
-          {pending ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              {labels.submitting}
-            </>
-          ) : (
-            <>
-              <CalendarPlus className="size-4" />
-              {labels.submit}
-            </>
-          )}
-        </Button>
-        <span className="text-muted-foreground text-sm">
-          {duration} {labels.minutes}
-        </span>
-      </div>
+      {children}
+      <SubmitButton pending={pending} label={labels.submit} className="justify-self-start" />
     </form>
   );
 }

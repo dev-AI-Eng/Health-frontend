@@ -1,0 +1,237 @@
+"use client";
+
+/** Finding a patient, and seeing how to reach one. */
+
+import Link from "next/link";
+import { type FormEvent, type ReactNode, useState, useTransition } from "react";
+import { Loader2, Search, Users } from "lucide-react";
+import { toast } from "sonner";
+
+import { TextField } from "@/components/fields";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { searchPatients, showContact } from "@/lib/actions";
+import type { Patient } from "@/lib/api";
+import type { PatientContact } from "@/lib/api-panel";
+import { type Locale, translator } from "@/lib/i18n";
+
+/**
+ * Search by name, document or phone. What is typed goes in the body of a request and is never
+ * part of the page's address. `children` is what shows before anybody searches.
+ */
+export function PatientSearch({ locale, choose, children }: { locale: Locale; choose?: boolean; children?: ReactNode }) {
+  const t = translator(locale);
+  const [found, setFound] = useState<{ items: Patient[]; total: number } | null>(null);
+  const [problem, setProblem] = useState("");
+  const [generation, setGeneration] = useState(0);
+  const [pending, start] = useTransition();
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    if (["name", "document_number", "phone"].every((field) => String(form.get(field) ?? "").trim() === "")) {
+      setFound(null);
+      return;
+    }
+    start(async () => {
+      const answer = await searchPatients(form);
+      setProblem(answer.ok ? "" : answer.message);
+      setFound(answer.ok ? answer : null);
+    });
+  }
+
+  return (
+    <>
+      <form key={generation} onSubmit={onSubmit} role="search" className="mb-2 grid items-end gap-3 sm:grid-cols-3 lg:flex lg:flex-wrap">
+        <TextField label={t("patients.search.name")} name="name" type="search" autoComplete="off" maxLength={120} className="lg:w-64" />
+        <TextField label={t("patients.search.document")} name="document_number" placeholder="1.020.304.050" autoComplete="off" maxLength={40} className="lg:w-44" />
+        <TextField label={t("patients.search.phone")} name="phone" type="tel" placeholder="300 111 2233" autoComplete="off" maxLength={40} className="lg:w-44" />
+        <Button type="submit" disabled={pending}>
+          {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Search className="size-4" aria-hidden />}
+          {t("patients.search.submit")}
+        </Button>
+        {found || problem ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setFound(null);
+              setProblem("");
+              setGeneration((n) => n + 1);
+            }}
+          >
+            {t("patients.search.clear")}
+          </Button>
+        ) : null}
+      </form>
+      <p className="text-muted-foreground mb-6 text-xs">{t("patients.search.hint")}</p>
+      {problem ? (
+        <p role="alert" className="text-destructive mb-6 text-sm">
+          {problem}
+        </p>
+      ) : null}
+      {found ? (
+        <>
+          <p role="status" className="text-muted-foreground mb-3 text-sm">
+            {found.total} {t("patients.search.found")}
+            {found.total > found.items.length ? `. ${t("patients.search.first").replace("{n}", String(found.items.length))}` : ""}
+          </p>
+          <PatientTable patients={found.items} locale={locale} choose={choose} />
+        </>
+      ) : (
+        children
+      )}
+    </>
+  );
+}
+
+export function PatientTable({ patients, locale, choose = false }: { patients: Patient[]; locale: Locale; choose?: boolean }) {
+  const t = translator(locale);
+  if (patients.length === 0) {
+    return (
+      <Card className="py-0">
+        <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+          <Users className="text-muted-foreground size-6" aria-hidden />
+          <p className="text-muted-foreground max-w-sm text-sm">{t("patients.noMatch")}</p>
+        </div>
+      </Card>
+    );
+  }
+  return (
+    <Card className="overflow-hidden py-0">
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>{t("patients.col.patient")}</TableHead>
+            <TableHead>{t("patients.col.document")}</TableHead>
+            <TableHead className="text-right">{t("patients.col.age")}</TableHead>
+            <TableHead>{t("patients.col.mobile")}</TableHead>
+            {choose ? (
+              <TableHead className="text-right">{t("appointments.col.actions")}</TableHead>
+            ) : (
+              <>
+                <TableHead>{t("patients.col.email")}</TableHead>
+                <TableHead>{t("patients.col.eps")}</TableHead>
+                <TableHead>{t("patients.col.secondary")}</TableHead>
+              </>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {patients.map((patient) => (
+            <TableRow key={patient.id}>
+              <TableCell className="font-medium">
+                <Link href={`/patients/${patient.id}`} className="hover:text-primary underline-offset-4 hover:underline">
+                  {patient.given_names} {patient.family_names}
+                </Link>
+                {/* A minor's appointments are arranged with a guardian. */}
+                {patient.is_minor ? (
+                  <Badge variant="secondary" className="ml-2 text-[11px]">
+                    {t("patients.minor")}
+                  </Badge>
+                ) : null}
+              </TableCell>
+              <TableCell className="text-muted-foreground font-mono text-xs">
+                {patient.document_type} {patient.document_number_masked}
+              </TableCell>
+              <TableCell className="text-muted-foreground text-right tabular-nums">{patient.age ?? "—"}</TableCell>
+              <TableCell className="text-muted-foreground font-mono text-xs">{patient.phone_masked ?? "—"}</TableCell>
+              {choose ? (
+                <TableCell className="text-right">
+                  <Button asChild size="sm">
+                    <Link href={`/appointments/new?patient=${patient.id}`} aria-label={`${t("patients.choose")} ${patient.given_names} ${patient.family_names}`}>
+                      {t("patients.choose")}
+                    </Link>
+                  </Button>
+                </TableCell>
+              ) : (
+                <>
+                  <TableCell className="text-muted-foreground max-w-[14rem] truncate">{patient.email_masked ?? "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">{patient.eps ?? "—"}</TableCell>
+                  <TableCell>
+                    {patient.secondary_contact_name ?? "—"}{" "}
+                    <span className="text-muted-foreground font-mono text-xs">{patient.secondary_contact_phone_masked ?? ""}</span>
+                  </TableCell>
+                </>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+}
+
+/** One patient's contact in full, asked for with a click so that it can be recorded. */
+export function ShowContact({ patientId, escalationId, locale }: { patientId: string; escalationId?: string; locale: Locale }) {
+  const t = translator(locale);
+  const [contact, setContact] = useState<PatientContact | null>(null);
+  const [pending, start] = useTransition();
+
+  if (!contact) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const answer = await showContact(patientId, escalationId);
+              if (answer.ok) setContact(answer.contact);
+              else toast.error(answer.message);
+            })
+          }
+        >
+          {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          {t("contact.show")}
+        </Button>
+        <span className="text-muted-foreground text-xs">{t("contact.hint")}</span>
+      </div>
+    );
+  }
+  const none = <span className="text-muted-foreground">{t("contact.none")}</span>;
+  return (
+    <dl aria-live="polite" className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr] sm:justify-start">
+      <dt className="text-muted-foreground">{t("contact.phone")}</dt>
+      <dd>
+        {contact.phone_e164 ? (
+          <>
+            <a href={`tel:${contact.phone_e164}`} className="text-primary font-medium hover:underline">
+              {contact.phone_e164}
+            </a>
+            {" · "}
+            <a href={`https://wa.me/${contact.phone_e164.slice(1)}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+              {t("contact.whatsapp")}
+            </a>
+          </>
+        ) : (
+          none
+        )}
+      </dd>
+      <dt className="text-muted-foreground">{t("contact.document")}</dt>
+      <dd>
+        {contact.document_type} {contact.document_number}
+      </dd>
+      <dt className="text-muted-foreground">{t("contact.email")}</dt>
+      <dd className="break-all">
+        {contact.email ? (
+          <a href={`mailto:${contact.email}`} className="text-primary hover:underline">
+            {contact.email}
+          </a>
+        ) : (
+          none
+        )}
+      </dd>
+      <dt className="text-muted-foreground">{t("contact.secondary")}</dt>
+      <dd>
+        {contact.secondary_contact_name || contact.secondary_contact_phone
+          ? [contact.secondary_contact_name, contact.secondary_contact_phone].filter(Boolean).join(" · ")
+          : none}
+      </dd>
+    </dl>
+  );
+}

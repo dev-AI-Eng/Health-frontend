@@ -11,73 +11,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DEFAULT_LOCALE, LOCALES, isLocale, translator } from "./i18n.ts";
+import { COPY, DEFAULT_LOCALE, LOCALES, isLocale, translator } from "./i18n.ts";
 
-/** Every key, taken from the Spanish translator rather than re-listed here. */
-function keys(): string[] {
-  // The table is not exported, so it is read through the behaviour instead: a
-  // key that is missing returns itself, which is what the checks below rely on.
-  return [
-    "nav.overview",
-    "nav.patients",
-    "nav.doctors",
-    "nav.appointments",
-    "nav.pending",
-    "overview.subtitle",
-    "overview.syntheticTitle",
-    "overview.syntheticBody",
-    "overview.byStatus",
-    "patients.title",
-    "patients.empty",
-    "patients.col.patient",
-    "patients.minor",
-    "doctors.title",
-    "doctors.active",
-    "doctors.inactive",
-    "appointments.title",
-    "appointments.new",
-    "appointments.col.when",
-    "appointments.col.actions",
-    "action.cancel",
-    "action.confirm",
-    "action.reschedule",
-    "action.resolve",
-    "action.book",
-    "confirm.cancelAppointment",
-    "confirm.resolve",
-    "book.title",
-    "book.patient",
-    "book.timezoneNote",
-    "pending.title",
-    "pending.explainer",
-    "pending.open",
-    "pending.resolved",
-    "pending.noPatient",
-    "status.hold",
-    "status.scheduled",
-    "status.no_show",
-    "status.cancelled",
-    "reason.no_acceptable_slot",
-    "reason.attendance_unrecorded",
-    "reason.clinical_concern",
-    "reason.no_response",
-    "reason.no_valid_answer",
-    "error.title",
-    "error.reference",
-    "chat.messagePlaceholder",
-    "chat.messageHint",
-    "chat.sendClinic",
-    "chat.sendClinicHint",
-    "chat.flowTitle",
-    "chat.flowHint",
-    "chat.flow.ask",
-    "chat.flow.other",
-    "chat.flow.cancel",
-    "chat.flow.pickNumber",
-    "chat.flow.pickWords",
-    "chat.flow.confirm",
-  ];
-}
+const keys = (): string[] => Object.keys(COPY);
 
 test("Spanish is the default", () => {
   // The product language. English exists for a developer, not for a clinic.
@@ -138,16 +74,12 @@ test("the Spanish reads as Spanish and the English does not", () => {
     .join(" ");
   assert.match(spanishBody, /[áéíóúñ¿]/);
 
-  // The English side carries none of the Spanish-only characters. A stray "ó"
-  // on the English side means a pair was left half-translated.
-  const englishBody = keys()
-    .map((k) => en(k as Parameters<typeof en>[0]))
-    .join(" ");
-  assert.doesNotMatch(
-    englishBody,
-    /[áéíúñ¿¡]/,
-    "an accented character on the English side means a string was not translated",
+  // The English side carries none of the Spanish-only characters, except in the names of
+  // cities. A stray "ó" there means a pair was left half-translated.
+  const untranslated = keys().filter((key) =>
+    /[áéíóúñ¿¡]/i.test(en(key as Parameters<typeof en>[0]).replace(/Medellín|Bogotá/g, "")),
   );
+  assert.deepEqual(untranslated, []);
 });
 
 test("only the two known locales are accepted", () => {

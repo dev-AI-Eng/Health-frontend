@@ -22,7 +22,7 @@ async function sendTurn(page: Page, text: string, phone = KNOWN): Promise<void> 
   await page.goto("/conversation");
   await page.getByLabel(/Número del paciente/).fill(phone);
   await page.getByLabel(/Mensaje del paciente/).fill(text);
-  await page.getByRole("button", { name: "Enviar" }).click();
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
   // The report replaces an empty panel, so waiting on the intent badge is
   // waiting on the turn having completed rather than on a timeout.
   await expect(page.getByText(/Intención:/)).toBeVisible({ timeout: 30000 });
@@ -184,7 +184,7 @@ test.describe("the conversation simulator", () => {
   });
 
   test("the simulator is reachable from the sidebar", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/overview");
     await page.getByRole("link", { name: "Conversación" }).click();
 
     await expect(page).toHaveURL(/\/conversation/);

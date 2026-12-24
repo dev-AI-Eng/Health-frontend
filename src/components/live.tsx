@@ -28,6 +28,8 @@ import { useRouter } from "next/navigation";
 import { RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { cn } from "cn";
 
+import { clock } from "@/lib/when";
+
 /**
  * How long between fallback refreshes.
  *
@@ -123,7 +125,7 @@ export function LiveUpdates({ labels }: { labels: LiveLabels }) {
         <>
           <RefreshCw className="size-3 shrink-0" />
           <span className="tabular-nums">
-            {labels.updated} {updatedAt.toLocaleTimeString()}
+            {labels.updated} {clock("es").format(updatedAt)}
           </span>
         </>
       ) : null}

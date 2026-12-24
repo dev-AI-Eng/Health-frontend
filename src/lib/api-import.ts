@@ -1,12 +1,11 @@
 import "server-only";
 
 /**
- * The remaining API surfaces: the M1 importer, the M0 audit log, and patient
- * detail.
+ * The importer, patient detail, the reports and the conversation simulator.
  *
  * Separate from `api.ts` to keep that file about the scheduling surfaces a
  * receptionist uses all day. Everything here is either an import run, which is
- * a sequence rather than a read, or an administrator's screen.
+ * a sequence rather than a read, or a report.
  *
  * The same rules apply: server-side only, cookies forwarded so a session
  * reaches the API, and the API's own Spanish preferred wherever it sends some —
@@ -14,18 +13,7 @@ import "server-only";
  * written here would be as useful to the person reading them.
  */
 
-import {
-  ApiError,
-  API_BASE,
-  get,
-  post,
-  request,
-  spanishFor,
-  type Appointment,
-  type Doctor,
-  type Page,
-  type Patient,
-} from "@/lib/api";
+import { type Appointment, type Doctor, get, type Patient, post, request } from "@/lib/api";
 
 // ========================================================== M1: the importer
 
@@ -230,125 +218,12 @@ export async function uploadSpreadsheet(
   filename: string,
   bytes: ArrayBuffer,
 ): Promise<ImportSession> {
-  const url = new URL("/onboarding/uploads", API_BASE);
-  url.searchParams.set("clinic_id", clinicId);
-
   const body = new FormData();
   body.set("file", new Blob([bytes]), filename);
-
-  let cookie: string | undefined;
-  try {
-    const { headers } = await import("next/headers");
-    cookie = (await headers()).get("cookie") ?? undefined;
-  } catch {
-    cookie = undefined;
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      cache: "no-store",
-      // Longer than a normal call: a spreadsheet is parsed in its own process
-      // on the way in, and a large export legitimately takes a while.
-      signal: AbortSignal.timeout(120_000),
-      headers: {
-        Accept: "application/json",
-        ...(cookie === undefined ? {} : { Cookie: cookie }),
-      },
-      body,
-    });
-  } catch (cause) {
-    const timedOut = cause instanceof Error && cause.name === "TimeoutError";
-    throw new ApiError(
-      0,
-      "/onboarding/uploads",
-      `POST ${url} ${timedOut ? "timed out" : "is unreachable"}.`,
-      timedOut
-        ? "El archivo tardó demasiado en procesarse. Intente con un archivo más pequeño."
-        : "No hay conexión con el sistema. Intente de nuevo en unos minutos.",
-    );
-  }
-
-  if (!response.ok) {
-    let detail = response.statusText;
-    let requestId: string | undefined;
-    try {
-      const payload = (await response.json()) as {
-        detail?: string;
-        request_id?: string;
-      };
-      detail = payload.detail ?? detail;
-      requestId = payload.request_id;
-    } catch {
-      /* not JSON; the status is all we have */
-    }
-    throw new ApiError(
-      response.status,
-      "/onboarding/uploads",
-      `POST ${url} answered ${response.status}: ${detail}`,
-      // The importer's own refusals are Spanish and specific — "el archivo
-      // declara 1.073.741.939 bytes sin comprimir" names the problem far
-      // better than anything generic, and a reviewer has to act on it.
-      spanishFor(response.status, detail),
-      requestId,
-    );
-  }
-
-  return (await response.json()) as ImportSession;
+  // Longer than a normal call: a spreadsheet is parsed in its own process
+  // on the way in, and a large export legitimately takes a while.
+  return post<ImportSession>("/onboarding/uploads", { clinicId, body, timeoutMs: 120_000 });
 }
-
-// ============================================== M0: the audit log, admin only
-
-export interface AuditEntry {
-  id: number;
-  occurred_at: string;
-  actor_kind: string;
-  actor_id: string | null;
-  patient_id: string | null;
-  action: string;
-  resource: string;
-  resource_id: string | null;
-  purpose: string;
-  channel: string | null;
-  request_id: string | null;
-  processor: string | null;
-  processor_model: string | null;
-  fields_disclosed: string[] | null;
-  zero_retention: boolean | null;
-  /** The chain link: enough to match a row to a verification, not the hash. */
-  row_hash_prefix: string;
-}
-
-/** What `/audit-log/verify` reports about the hash chain. */
-export interface ChainVerification {
-  rows_checked: number;
-  intact: boolean;
-  first_broken_id: number | null;
-  truncated_after_id: number | null;
-}
-
-export const listAuditLog = (params?: {
-  action?: string;
-  resource?: string;
-  patient_id?: string;
-  limit?: number;
-  offset?: number;
-}) => get<Page<AuditEntry>>("/review/audit-log", { params });
-
-/**
- * Walk the whole chain and report whether it is intact.
- *
- * Deliberately given a longer timeout than every other read. The check is O(n)
- * over the entire log by design -- that is what makes it a verification rather
- * than a sample -- so it takes about ten seconds at 56,000 entries and grows
- * with the log. The default 10s timeout put it right on the edge, which showed
- * up as a test that passed one run and failed the next.
- *
- * The page renders without it rather than waiting: see `/audit`.
- */
-export const verifyAuditChain = () =>
-  get<ChainVerification>("/review/audit-log/verify", { timeoutMs: 60_000 });
 
 // ================================================ M1: patient detail surfaces
 
@@ -358,9 +233,10 @@ export interface Consent {
   purpose: string;
   channel: string;
   evidence_kind: string;
+  evidence_ref: string | null;
+  policy_version: string;
   active: boolean;
-  granted_at: string | null;
-  verified_at: string | null;
+  granted_at: string;
   revoked_at: string | null;
 }
 
@@ -368,7 +244,6 @@ export interface PhoneBinding {
   id: string;
   patient_id: string;
   relationship_kind: string;
-  phone_masked: string | null;
   verified_at: string | null;
   revoked_at: string | null;
 }
@@ -791,7 +666,7 @@ export const getFollowUp = (
   range: ReportRange & { response?: string; limit?: number } = {},
 ) => get<FollowUpRow[]>("/review/reports/follow-up", { clinicId, params: range });
 
-/** Record check-in, start, end or no-show. One button press. */
+/** Record check-in, start, end, attended or no-show. One button press. */
 export const recordAttendance = (clinicId: string, appointmentId: string, step: string) =>
   post<{ appointment_id: string; status: string }>(
     `/review/appointments/${appointmentId}/attendance/${step}`,

@@ -33,6 +33,11 @@
  * is what the sentence is about.
  */
 
+import { ADMIN_COPY } from "./copy/admin.ts";
+import { AGENDA_COPY } from "./copy/agenda.ts";
+import { PEOPLE_COPY } from "./copy/people.ts";
+import { PUBLIC_COPY } from "./copy/public.ts";
+
 export const LOCALES = ["es", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 
@@ -52,19 +57,18 @@ export function isLocale(value: string | undefined): value is Locale {
  * Keyed by meaning rather than by its Spanish text, so rewording the Spanish
  * does not silently orphan the English.
  */
-const COPY = {
+export const COPY = {
+  ...PUBLIC_COPY,
+  ...AGENDA_COPY,
+  ...PEOPLE_COPY,
+  ...ADMIN_COPY,
+
   // -------------------------------------------------------------- navigation
   "nav.overview": ["Resumen", "Overview"],
   "nav.patients": ["Pacientes", "Patients"],
   "nav.doctors": ["Médicos", "Doctors"],
   "nav.appointments": ["Citas", "Appointments"],
   "nav.pending": ["Pendientes", "Pending"],
-  "app.tagline": [
-    "Agendamiento de citas para clínicas en Colombia",
-    "Appointment scheduling for clinics in Colombia",
-  ],
-  "lang.switchToEnglish": ["English", "English"],
-  "lang.switchToSpanish": ["Español", "Español"],
 
   // ----------------------------------------------------------------- overview
   "overview.subtitle": ["Resumen de la clínica", "Clinic overview"],
@@ -110,12 +114,12 @@ const COPY = {
   // names and identifiers are encrypted, and a receptionist who types half a
   // number and sees nobody would otherwise conclude the patient is missing.
   "patients.search.hint": [
-    "La búsqueda es exacta: escriba el número completo, con o sin puntos, pero sin espacios ni guiones. Los pasaportes y permisos pueden llevar letras. Todavía no se puede buscar por nombre.",
-    "Search is exact: type the full number, with or without dots, but no spaces or dashes. Passports and permits may contain letters. Searching by name is not available yet.",
+    "El nombre puede ir incompleto y sin tildes. El documento y el celular se buscan completos: el documento sin espacios ni guiones.",
+    "The name may be partial and without accents. Document and mobile are matched in full: the document without spaces or dashes.",
   ],
   "patients.noMatch": [
-    "Ningún paciente coincide con esa búsqueda. Verifique que el número esté completo.",
-    "No patient matches that search. Check that the number is complete.",
+    "Ningún paciente coincide. Revise lo que escribió.",
+    "No patient matches. Check what you typed.",
   ],
   "patients.minor": ["menor", "minor"],
 
@@ -142,33 +146,22 @@ const COPY = {
   "live.polling": ["Revisando cada 45 s", "Checking every 45s"],
   "live.updated": ["Actualizado", "Updated"],
   "appointments.title": ["Citas", "Appointments"],
-  "appointments.empty": [
-    "Todavía no hay citas agendadas.",
-    "No appointments scheduled yet.",
-  ],
   "appointments.col.when": ["Cuándo", "When"],
   "appointments.col.patient": ["Paciente", "Patient"],
   "appointments.col.doctor": ["Médico", "Doctor"],
-  "appointments.col.site": ["Sede", "Site"],
   "appointments.col.status": ["Estado", "Status"],
   "appointments.col.actions": ["Acciones", "Actions"],
   "appointments.new": ["Nueva cita", "New appointment"],
   "appointments.expires": ["vence", "expires"],
   "appointments.total": ["en total", "in total"],
-  "appointments.showing": ["mostrando", "showing"],
 
   // -------------------------------------------------------------- the actions
   "action.cancel": ["Cancelar", "Cancel"],
-  "action.cancelling": ["Cancelando…", "Cancelling…"],
   "action.confirm": ["Confirmar", "Confirm"],
-  "action.confirming": ["Confirmando…", "Confirming…"],
   "action.reschedule": ["Reprogramar", "Reschedule"],
   "action.move": ["Mover", "Move"],
-  "action.moving": ["Moviendo…", "Moving…"],
   "action.resolve": ["Marcar resuelto", "Mark resolved"],
-  "action.saving": ["Guardando…", "Saving…"],
   "action.book": ["Agendar", "Book"],
-  "action.booking": ["Agendando…", "Booking…"],
   "confirm.cancelAppointment": [
     "¿Cancelar la cita? El horario quedará libre.",
     "Cancel this appointment? The slot will be freed.",
@@ -201,39 +194,17 @@ const COPY = {
     "No hay tipos de cita registrados.",
     "No appointment types registered.",
   ],
-  "book.noPatients": [
-    "No hay pacientes. Importe un archivo para empezar.",
-    "No patients. Import a file to begin.",
-  ],
 
   "reschedule.title": ["Reprogramar la cita", "Reschedule the appointment"],
-  "reschedule.description": [
-    "Se cancela la cita actual y se crea una nueva. Si el horario está ocupado, la cita original no cambia.",
-    "The current appointment is cancelled and a new one created. If the slot is taken, the original is left alone.",
-  ],
   "cancel.title": ["¿Cancelar la cita?", "Cancel the appointment?"],
-  "cancel.description": [
-    "El horario quedará libre para otro paciente. La cita se conserva en el historial.",
-    "The slot will be freed for another patient. The appointment stays in the history.",
-  ],
   "cancel.confirm": ["Sí, cancelar", "Yes, cancel"],
   "common.keep": ["No, volver", "No, go back"],
-  "confirmHold.title": ["¿Confirmar la reserva?", "Confirm the held slot?"],
-  "confirmHold.description": [
-    "La reserva pasa a ser una cita agendada.",
-    "The held slot becomes a scheduled appointment.",
-  ],
   "confirmHold.confirm": ["Sí, confirmar", "Yes, confirm"],
   "resolve.title": ["¿Marcar como resuelto?", "Mark as resolved?"],
-  "resolve.description": [
-    "El pendiente sale de la lista de abiertos y queda el registro de quién lo resolvió.",
-    "The item leaves the open list and a record is kept of who resolved it.",
-  ],
   "resolve.confirm": ["Sí, resuelto", "Yes, resolved"],
 
   // -------------------------------------------------------------- the queue
   "pending.title": ["Pendientes", "Pending"],
-  "pending.none": ["Nada pendiente.", "Nothing pending."],
   "pending.empty": ["No hay pendientes.", "Nothing pending."],
   "pending.countOne": ["cosa por atender", "item to deal with"],
   "pending.countMany": ["cosas por atender", "items to deal with"],
@@ -247,9 +218,7 @@ const COPY = {
   ],
   "pending.open": ["pendiente", "open"],
   "pending.resolved": ["resuelto", "resolved"],
-  "pending.patient": ["Paciente", "Patient"],
   "pending.noPatient": ["Sin paciente identificado", "No patient identified"],
-  "pending.resolvedAt": ["resuelto", "resolved"],
 
   // ------------------------------------------------------------- the statuses
   "status.hold": ["reservado", "held"],
@@ -283,37 +252,11 @@ const COPY = {
 
   // --------------------------------------------------- the shell and session
   "shell.clinic": ["Clínica", "Clinic"],
-  "auth.signIn": ["Ingresar", "Sign in"],
-  "auth.signOut": ["Salir", "Sign out"],
-  "auth.admin": ["Administrador", "Administrator"],
-  "auth.staff": ["Recepción", "Reception"],
-  "auth.title": ["Ingresar como administrador", "Sign in as administrator"],
-  "auth.subtitle": [
-    "Un administrador ve los documentos, teléfonos y correos completos. Cada consulta queda registrada.",
-    "An administrator sees full documents, phones and emails. Every such view is recorded.",
-  ],
-  "auth.password": ["Contraseña", "Password"],
-  "auth.submit": ["Ingresar", "Sign in"],
-  "auth.submitting": ["Verificando…", "Checking…"],
-  "auth.signedIn": ["Sesión de administrador iniciada.", "Signed in as administrator."],
-  "auth.signedOut": ["Sesión cerrada.", "Signed out."],
-  "auth.wrongPassword": ["Contraseña incorrecta.", "Incorrect password."],
-  "auth.notConfigured": [
-    "No hay una contraseña de administrador configurada en este servidor.",
-    "No administrator password is configured on this server.",
-  ],
-  "auth.backToDashboard": ["Volver al panel", "Back to the dashboard"],
-
   // ------------------------------------------------------- masked or not
-  "mask.masked": ["Datos enmascarados", "Data masked"],
+  "mask.masked": ["Datos enmascarados.", "Data masked."],
   "mask.maskedHint": [
-    "Los documentos, teléfonos y correos se muestran parcialmente. Ingrese como administrador para verlos completos.",
-    "Documents, phones and emails are partly hidden. Sign in as an administrator to see them in full.",
-  ],
-  "mask.unmasked": ["Datos completos visibles", "Full data visible"],
-  "mask.unmaskedHint": [
-    "Está viendo documentos, teléfonos y correos completos. Cada consulta queda registrada en la bitácora.",
-    "You are seeing full documents, phones and emails. Every view is recorded in the audit log.",
+    "Los documentos, teléfonos y correos se muestran parcialmente en todas las pantallas.",
+    "Documents, phones and emails are partly hidden on every screen.",
   ],
 
   // ---------------------------------------------------- M1: the importer
@@ -332,7 +275,6 @@ const COPY = {
     "No se pudo leer el archivo.",
     "The file could not be read.",
   ],
-  "import.recent": ["Importaciones recientes", "Recent imports"],
   "import.profiles": ["Perfiles guardados", "Saved profiles"],
   "import.profilesHint": [
     "Cuando vuelve a llegar un archivo con la misma forma, se reutiliza el mapeo que usted confirmó.",
@@ -344,13 +286,8 @@ const COPY = {
   ],
 
   // the four steps
-  "import.step.read": ["Leer", "Read"],
-  "import.step.map": ["Revisar columnas", "Review columns"],
-  "import.step.check": ["Revisar filas", "Review rows"],
-  "import.step.commit": ["Importar", "Import"],
 
   // the mapping screen
-  "import.file": ["Archivo", "File"],
   "import.sheets": ["Hojas", "Sheets"],
   "import.rows": ["Filas", "Rows"],
   "import.encoding": ["Codificación", "Encoding"],
@@ -469,7 +406,6 @@ const COPY = {
     "No hay horarios que cumplan esos límites. En una conversación real, esto es lo que se escala a una persona.",
     "No times fit those limits. In a real conversation, this is what gets escalated to a person.",
   ],
-  "slots.book": ["Agendar este horario", "Book this time"],
   "slots.anyHour": ["Cualquier hora", "Any time"],
 
   // ----------------------------------- M1: phones shared between patients
@@ -478,10 +414,6 @@ const COPY = {
   "handsets.subtitle": [
     "Números con más de un paciente. Un recordatorio enviado aquí lo lee quien contesta, así que M4 debe consultar esta lista antes de enviar.",
     "Numbers with more than one patient on them. A reminder sent here is read by whoever answers, so M4 has to consult this list before sending.",
-  ],
-  "handsets.adminOnly": [
-    "Esta lista nombra varios pacientes juntos, así que requiere una sesión de administrador.",
-    "This list names several patients together, so it requires an administrator session.",
   ],
   "handsets.none": [
     "Ningún teléfono está compartido entre pacientes.",
@@ -503,8 +435,6 @@ const COPY = {
   "rows.values": ["Valores", "Values"],
   "rows.correct": ["Corregir", "Correct"],
   "rows.correcting": ["Guardando…", "Saving…"],
-  "rows.corrected": ["Fila corregida.", "Row corrected."],
-  "rows.correctTitle": ["Corregir la fila", "Correct the row"],
   "rows.correctHint": [
     "El valor original del archivo se conserva. Su respuesta se guarda al lado, para que el registro siga sirviendo como evidencia de lo que llegó.",
     "The file's original value is kept. Your answer is stored beside it, so the log keeps working as evidence of what arrived.",
@@ -514,14 +444,6 @@ const COPY = {
   // ------------------------------------------------- M0: the audit log
   "nav.audit": ["Bitácora", "Audit log"],
   "audit.title": ["Bitácora de accesos", "Access audit log"],
-  "audit.subtitle": [
-    "Cada lectura y cada escritura de datos de paciente queda registrada. La bitácora no se puede editar ni borrar.",
-    "Every read and write of patient data is recorded. The log cannot be edited or deleted.",
-  ],
-  "audit.adminOnly": [
-    "La bitácora nombra pacientes, así que requiere una sesión de administrador.",
-    "The log names patients, so it requires an administrator session.",
-  ],
   "audit.verifying": [
     "Verificando la cadena de registros…",
     "Verifying the entry chain…",
@@ -543,19 +465,7 @@ const COPY = {
   "audit.col.who": ["Quién", "Who"],
   "audit.col.action": ["Acción", "Action"],
   "audit.col.what": ["Sobre qué", "On what"],
-  "audit.col.why": ["Propósito", "Purpose"],
-  "audit.col.fields": ["Campos revelados", "Fields disclosed"],
-  "audit.action.read": ["lectura", "read"],
-  "audit.action.create": ["creación", "create"],
-  "audit.action.update": ["actualización", "update"],
-  "audit.action.delete": ["eliminación", "delete"],
-  "audit.action.disclose": ["revelación", "disclose"],
-  "audit.filter.all": ["Todas las acciones", "All actions"],
   "audit.empty": ["No hay registros todavía.", "No entries yet."],
-  "audit.discloseHint": [
-    "Una revelación es una consulta de datos completos, sin enmascarar.",
-    "A disclosure is a view of full, unmasked data.",
-  ],
 
   // --------------------------------------------- M1/M2: patient detail
   "patient.back": ["Volver a pacientes", "Back to patients"],
@@ -569,12 +479,8 @@ const COPY = {
   "patient.noPhones": ["Sin teléfonos vinculados.", "No linked phones."],
   "patient.appointments": ["Citas", "Appointments"],
   "patient.noAppointments": ["Sin citas.", "No appointments."],
-  "patient.purpose": ["Propósito", "Purpose"],
-  "patient.channel": ["Canal", "Channel"],
-  "patient.evidence": ["Evidencia", "Evidence"],
   "patient.active": ["Vigente", "Active"],
   "patient.inactive": ["No vigente", "Not active"],
-  "patient.relationship": ["Relación", "Relationship"],
   "patient.birthDate": ["Fecha de nacimiento", "Date of birth"],
 
   // ------------------------------------------------------------ the failures
@@ -621,7 +527,6 @@ const COPY = {
   ],
   "chat.sending": ["Procesando…", "Processing…"],
   "chat.patient": ["Paciente", "Patient"],
-  "chat.clinic": ["Clínica", "Clinic"],
   "chat.intent": ["Intención", "Intent"],
   "chat.stop": ["Salida temprana", "Early exit"],
   "chat.attempts": ["Intentos de redacción", "Draft attempts"],

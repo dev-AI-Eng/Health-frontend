@@ -1,7 +1,7 @@
 /**
  * Fetch a page's data, or get back something the page can render instead.
  *
- * Every page needs the same three things: the clinic, its own data, and a way
+ * Every page needs the same three things: the session, its own data, and a way
  * to fail that leaves a readable screen rather than a 500. This is that, once,
  * so a new page cannot forget the third one.
  *
@@ -11,35 +11,18 @@
  */
 import "server-only";
 
-import { ApiError, type Clinic } from "./api.ts";
-import { currentClinic } from "./clinic.ts";
+import { unstable_rethrow } from "next/navigation";
+
+import { ApiError } from "@/lib/api";
+import { spanishOf } from "@/lib/errors";
+import { requireSession, type Session } from "@/lib/session";
 
 export type Loaded<T> =
-  | { ok: true; clinic: Clinic; data: T }
+  | { ok: true; session: Session; data: T }
   | { ok: false; spanish: string; requestId?: string };
 
 /**
- * The Spanish sentence an error should put on screen.
- *
- * Anything carrying its own `spanish` wrote it deliberately. Anything else is
- * a bug we did not anticipate -- a null dereference, a bad JSON shape -- and
- * its message is English and about our code, so the screen gets the generic
- * line and the log gets the real thing.
- */
-export function spanishOf(error: unknown): string {
-  if (
-    error !== null &&
-    typeof error === "object" &&
-    "spanish" in error &&
-    typeof error.spanish === "string"
-  ) {
-    return error.spanish;
-  }
-  return "Ocurrió un error inesperado. Intente de nuevo en unos minutos.";
-}
-
-/**
- * Resolve the clinic, then load one page's data for it.
+ * Find out whose session it is, then load one page's data for their clinic.
  *
  * The English detail is logged here and nowhere else, so there is one place to
  * point at when asked where the technical message went.
@@ -47,15 +30,15 @@ export function spanishOf(error: unknown): string {
 export async function load<T>(
   /** Named for the log line, so a failure says which screen it was. */
   screen: string,
-  fetcher: (clinic: Clinic) => Promise<T>,
+  fetcher: (clinic: Session["clinic"], session: Session) => Promise<T>,
 ): Promise<Loaded<T>> {
   try {
-    const clinic = await currentClinic();
-    return { ok: true, clinic, data: await fetcher(clinic) };
+    const session = await requireSession();
+    return { ok: true, session, data: await fetcher(session.clinic, session) };
   } catch (error) {
-    console.error(
-      `[${screen}] ${error instanceof Error ? error.message : String(error)}`,
-    );
+    // The redirect to sign in is thrown, and is not a failure.
+    unstable_rethrow(error);
+    console.error(`[${screen}] ${error instanceof Error ? error.message : String(error)}`);
     return {
       ok: false,
       spanish: spanishOf(error),

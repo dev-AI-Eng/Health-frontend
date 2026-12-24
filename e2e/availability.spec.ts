@@ -11,15 +11,9 @@ import path from "node:path";
 
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import { requireAdminPassword, signInAsAdmin } from "./auth";
+import { API, clinicId } from "./auth";
 
-const API = "http://127.0.0.1:8000";
 const MESSY = path.join(__dirname, "9_hoja_recepcion.xlsx");
-
-async function clinicId(request: APIRequestContext): Promise<string> {
-  const clinics = await (await request.get(`${API}/review/clinics`)).json();
-  return clinics[0].id;
-}
 
 /** A doctor who actually has availability rules, found rather than assumed. */
 async function doctorWithRules(
@@ -108,17 +102,6 @@ test.describe("availability, made visible", () => {
 });
 
 test.describe("phones shared between patients", () => {
-  test("a receptionist is refused, because a row names several patients", async ({
-    page,
-  }) => {
-    await page.goto("/handsets");
-
-    await expect(page.getByText(/requiere una sesión de administrador/)).toBeVisible();
-    await expect(
-      page.getByRole("main").getByRole("link", { name: "Ingresar" }),
-    ).toBeVisible();
-  });
-
   test("an administrator sees each shared number and who is on it", async ({
     page,
     request,
@@ -129,8 +112,6 @@ test.describe("phones shared between patients", () => {
     ).json();
     test.skip(shared.length === 0, "no shared handsets in this data");
 
-    requireAdminPassword();
-    await signInAsAdmin(page);
     await page.goto("/handsets");
 
     await expect(page.getByText("Teléfonos compartidos").first()).toBeVisible();

@@ -14,9 +14,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   CalendarDays,
+  CalendarX2,
+  CircleUser,
+  FileDown,
+  ListChecks,
+  Settings,
+  UserCog,
   FileCheck2,
   Inbox,
   LayoutDashboard,
@@ -33,12 +39,12 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "cn";
-import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
+import { THEME_COOKIE_NAME } from "@/lib/constants";
 import type { Locale } from "@/lib/i18n";
 import { LOCALE_COOKIE } from "@/lib/i18n";
 
@@ -50,39 +56,36 @@ const ICONS = {
   pending: Inbox,
   import: Upload,
   audit: FileCheck2,
+  conflicts: CalendarX2,
+  exports: FileDown,
+  users: UserCog,
+  settings: Settings,
+  setup: ListChecks,
   handsets: PhoneCall,
   conversation: MessagesSquare,
   reports: BarChart3,
   followUp: ClipboardList,
 } as const;
 
-/**
- * One sidebar destination, with its label already resolved.
- *
- * The label arrives as a string rather than a copy key and a translator,
- * because a function cannot cross the server/client boundary -- React can only
- * serialise data. The layout looks every label up and passes the words.
- */
+/** One sidebar destination, its label already in the chosen language. */
 export interface NavItem {
   href: string;
   label: string;
   icon: keyof typeof ICONS;
 }
 
-/** The words the shell shows. Resolved on the server. */
-export interface ShellLabels {
-  clinic: string;
-  signIn: string;
-  signOut: string;
-  admin: string;
+export interface NavGroup {
+  /** Absent for the first group, which is everybody's day. */
+  heading?: string;
+  items: NavItem[];
 }
 
 function NavLinks({
-  items,
+  groups,
   pending,
   onNavigate,
 }: {
-  items: readonly NavItem[];
+  groups: readonly NavGroup[];
   pending: number;
   onNavigate?: () => void;
 }) {
@@ -90,52 +93,57 @@ function NavLinks({
 
   return (
     <nav className="grid gap-1">
-      {items.map((item) => {
-        const Icon = ICONS[item.icon];
-        // Exact for the overview, prefix for the rest, so /appointments/new
-        // keeps Citas highlighted rather than nothing.
-        const active =
-          item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-        const count = item.icon === "pending" ? pending : 0;
+      {groups.map((group) => (
+        <div key={group.heading ?? ""} className="grid gap-1">
+          {group.heading ? (
+            <p className="text-muted-foreground mt-4 mb-1 px-3 text-xs font-medium">{group.heading}</p>
+          ) : null}
+          {group.items.map((item) => {
+            const Icon = ICONS[item.icon];
+            // By prefix, so /appointments/new keeps Citas highlighted rather than nothing.
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const count = item.icon === "pending" ? pending : 0;
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-              active
-                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
-            )}
-          >
-            <Icon className="size-4 shrink-0" aria-hidden />
-            <span className="flex-1 truncate">{item.label}</span>
-            {count > 0 ? (
-              <Badge
-                variant="secondary"
-                className="status-held h-5 min-w-5 justify-center px-1.5 text-[11px] ring-1 ring-inset"
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
+                )}
               >
-                {count > 99 ? "99+" : count}
-              </Badge>
-            ) : null}
-          </Link>
-        );
-      })}
+                <Icon className="size-4 shrink-0" aria-hidden />
+                <span className="flex-1 truncate">{item.label}</span>
+                {count > 0 ? (
+                  <Badge
+                    variant="secondary"
+                    className="status-held h-5 min-w-5 justify-center px-1.5 text-[11px] ring-1 ring-inset"
+                  >
+                    {count > 99 ? "99+" : count}
+                  </Badge>
+                ) : null}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }
 
 function Wordmark() {
   return (
-    <Link href="/" className="flex items-center gap-2.5">
+    <Link href="/overview" className="flex items-center gap-2.5">
       <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-lg text-sm font-semibold">
-        C
+        S
       </span>
       <span className="truncate text-[15px] font-semibold tracking-tight">
-        Clinic Scheduler
+        SOTA
       </span>
     </Link>
   );
@@ -148,7 +156,7 @@ function Wordmark() {
  * renders on the server, and the cookie means the first paint is already in the
  * right theme instead of flashing light and correcting itself.
  */
-function ThemeToggle({ theme }: { theme: "light" | "dark" }) {
+export function ThemeToggle({ theme }: { theme: "light" | "dark" }) {
   const [current, setCurrent] = useState(theme);
   const next = current === "dark" ? "light" : "dark";
   const Icon = current === "dark" ? Sun : Moon;
@@ -159,7 +167,7 @@ function ThemeToggle({ theme }: { theme: "light" | "dark" }) {
       size="icon"
       aria-label={next === "dark" ? "Modo oscuro" : "Modo claro"}
       onClick={() => {
-        document.cookie = `dashboard_theme=${next}; path=/; max-age=31536000; samesite=lax`;
+        document.cookie = `${THEME_COOKIE_NAME}=${next}; path=/; max-age=31536000; samesite=lax`;
         document.documentElement.classList.toggle("dark", next === "dark");
         setCurrent(next);
       }}
@@ -169,7 +177,7 @@ function ThemeToggle({ theme }: { theme: "light" | "dark" }) {
   );
 }
 
-function LocaleToggle({ locale }: { locale: Locale }) {
+export function LocaleToggle({ locale }: { locale: Locale }) {
   const [pending, start] = useTransition();
   const next: Locale = locale === "es" ? "en" : "es";
 
@@ -192,62 +200,69 @@ function LocaleToggle({ locale }: { locale: Locale }) {
   );
 }
 
+const IDLE_MS = 30 * 60_000;
+const LAST_USED = "dashboard_last_used";
+
 /**
- * Who you are signed in as, and the way out.
+ * Sign out after 30 minutes in which nobody touched the panel.
  *
- * `staff` is not a lesser user: it is the default, and the badge says what it
- * can see rather than what it cannot. The point a receptionist needs is "the
- * numbers on screen are masked", not "you lack a permission".
+ * Only the browser can tell: the live refresh asks the API something every 45 seconds, so to
+ * the API an open screen always looks in use. The moment is shared between tabs, so working
+ * in one keeps the others open.
  */
-function SessionBadge({
-  role,
-  labels,
-  signOut,
-}: {
-  role: "staff" | "admin";
-  labels: ShellLabels;
-  signOut: () => Promise<{ ok: boolean; message: string }>;
-}) {
+function useIdleSignOut(signOut: (idle?: boolean) => Promise<void>) {
+  useEffect(() => {
+    let noted = 0;
+    const used = () => {
+      if (Date.now() - noted < 5_000) return;
+      noted = Date.now();
+      localStorage.setItem(LAST_USED, String(noted));
+    };
+    used();
+    const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    for (const name of events) window.addEventListener(name, used, { passive: true });
+    const timer = setInterval(() => {
+      if (Date.now() - Number(localStorage.getItem(LAST_USED) ?? noted) >= IDLE_MS) {
+        clearInterval(timer);
+        void signOut(true);
+      }
+    }, 15_000);
+    return () => {
+      clearInterval(timer);
+      for (const name of events) window.removeEventListener(name, used);
+    };
+  }, [signOut]);
+}
+
+/** Whose session this is, and the way out. */
+function SessionMenu({ user, signOut, label }: { user: ShellUser; signOut: () => Promise<void>; label: string }) {
   const [pending, start] = useTransition();
-
-  if (role === "staff") {
-    return (
-      <Button variant="outline" size="sm" asChild>
-        <Link href="/sign-in">{labels.signIn}</Link>
-      </Button>
-    );
-  }
-
   return (
-    <div className="flex items-center gap-2">
-      <Badge className="status-confirmed ring-1 ring-inset">{labels.admin}</Badge>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const result = await signOut();
-            if (result.ok) {
-              toast.success(result.message);
-              window.location.reload();
-            } else {
-              toast.error(result.message);
-            }
-          })
-        }
-      >
-        {pending ? <Loader2 className="size-3.5 animate-spin" /> : labels.signOut}
+    <div className="flex items-center gap-1">
+      <Button variant="ghost" size="sm" asChild>
+        <Link href="/account" title={`${user.name} · ${user.role}`}>
+          <CircleUser className="size-4" aria-hidden />
+          <span className="sr-only max-w-40 truncate sm:not-sr-only">{user.name}</span>
+        </Link>
+      </Button>
+      <Button variant="ghost" size="sm" disabled={pending} onClick={() => start(() => signOut())}>
+        {pending ? <Loader2 className="size-3.5 animate-spin" /> : label}
       </Button>
     </div>
   );
+}
+
+/** Who is signed in, in words. */
+export interface ShellUser {
+  name: string;
+  role: string;
 }
 
 export function Shell({
   children,
   locale,
   theme,
-  role,
+  user,
   clinicName,
   pendingCount,
   nav,
@@ -257,33 +272,32 @@ export function Shell({
   children: React.ReactNode;
   locale: Locale;
   theme: "light" | "dark";
-  role: "staff" | "admin";
-  clinicName: string | null;
+  user: ShellUser;
+  clinicName: string;
   pendingCount: number;
-  nav: readonly NavItem[];
-  labels: ShellLabels;
+  nav: readonly NavGroup[];
+  labels: { clinic: string; signOut: string; menu: string };
   /** A Server Action, which React can pass across the boundary. */
-  signOut: () => Promise<{ ok: boolean; message: string }>;
+  signOut: (idle?: boolean) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  useIdleSignOut(signOut);
 
   return (
     <div className="flex min-h-svh">
       {/* The sidebar, fixed on a desktop. */}
-      <aside className="bg-sidebar border-sidebar-border hidden w-64 shrink-0 flex-col border-r lg:flex">
+      <aside className="bg-sidebar border-sidebar-border sticky top-0 hidden h-svh w-64 shrink-0 flex-col overflow-y-auto border-r lg:flex">
         <div className="flex h-16 items-center px-5">
           <Wordmark />
         </div>
         <div className="flex-1 px-3 py-2">
-          <NavLinks items={nav} pending={pendingCount} />
+          <NavLinks groups={nav} pending={pendingCount} />
         </div>
-        {clinicName ? (
-          <div className="px-5 py-4">
-            <Separator className="mb-4" />
-            <p className="text-muted-foreground text-xs">{labels.clinic}</p>
-            <p className="truncate text-sm font-medium">{clinicName}</p>
-          </div>
-        ) : null}
+        <div className="px-5 py-4">
+          <Separator className="mb-4" />
+          <p className="text-muted-foreground text-xs">{labels.clinic}</p>
+          <p className="truncate text-sm font-medium">{clinicName}</p>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -291,17 +305,17 @@ export function Shell({
           {/* Below lg the sidebar becomes a sheet. */}
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menú">
+              <Button variant="ghost" size="icon" className="lg:hidden" aria-label={labels.menu}>
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 p-0">
-              <SheetTitle className="sr-only">Clinic Scheduler</SheetTitle>
+            <SheetContent side="left" className="w-72 overflow-y-auto p-0">
+              <SheetTitle className="sr-only">SOTA</SheetTitle>
               <div className="flex h-16 items-center px-5">
                 <Wordmark />
               </div>
               <div className="px-3">
-                <NavLinks items={nav} pending={pendingCount} onNavigate={() => setOpen(false)} />
+                <NavLinks groups={nav} pending={pendingCount} onNavigate={() => setOpen(false)} />
               </div>
             </SheetContent>
           </Sheet>
@@ -311,7 +325,7 @@ export function Shell({
           </div>
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <SessionBadge role={role} labels={labels} signOut={signOut} />
+            <SessionMenu user={user} signOut={signOut} label={labels.signOut} />
             <Separator orientation="vertical" className="hidden h-6 sm:block" />
             <LocaleToggle locale={locale} />
             <ThemeToggle theme={theme} />

@@ -12,9 +12,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ApiError, listClinics } from "./api.ts";
-import { NoClinicError, UnknownClinicError } from "./clinic.ts";
-import { spanishOf } from "./load.ts";
+import { ApiError, getSummary } from "./api.ts";
+import { spanishOf } from "./errors.ts";
 
 /**
  * Anything that would be an internal detail leaking onto a screen.
@@ -58,7 +57,7 @@ function assertSpanish(text: string, label: string) {
 /**
  * Drive the real request path with a stubbed `fetch`.
  *
- * `listClinics` is a one-line wrapper over the private `get`, so calling it
+ * `getSummary` is a one-line wrapper over the private `get`, so calling it
  * exercises the actual error construction. Asserting against a hand-built
  * `ApiError` would not: an earlier version of this test did exactly that, and
  * it passed while the code put our host back on the screen.
@@ -67,7 +66,7 @@ async function failingCall(stub: () => Promise<Response>): Promise<ApiError> {
   const original = globalThis.fetch;
   globalThis.fetch = stub as typeof fetch;
   try {
-    await listClinics();
+    await getSummary("c1");
     throw new Error("expected the call to fail");
   } catch (error) {
     assert.ok(error instanceof ApiError, `not an ApiError: ${String(error)}`);
@@ -114,14 +113,6 @@ test("every status the API can answer with is worded in Spanish", async () => {
     // The request id is what matches this screen to a backend log line.
     assert.equal(error.requestId, "req-123");
   }
-});
-
-test("the clinic misconfiguration errors are worded for a person", () => {
-  assertSpanish(new NoClinicError().spanish, "NoClinicError");
-  assertSpanish(new UnknownClinicError("abc-123").spanish, "UnknownClinicError");
-  // The id belongs in the log line, not on the screen.
-  assert.match(new UnknownClinicError("abc-123").message, /abc-123/);
-  assert.ok(!new UnknownClinicError("abc-123").spanish.includes("abc-123"));
 });
 
 test("an unexpected error falls back to Spanish rather than its own message", () => {

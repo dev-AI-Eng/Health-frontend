@@ -1,0 +1,90 @@
+/** The pages anybody can open, and one's own account. */
+export const PUBLIC_COPY = {
+  "auth.title": ["Ingresar", "Sign in"],
+  "auth.subtitle": ["Con el correo y la contraseña de su cuenta.", "With your account's email and password."],
+  "auth.email": ["Correo", "Email"],
+  "auth.password": ["Contraseña", "Password"],
+  "auth.continue": ["Continuar", "Continue"],
+  "auth.codeSubtitle": [
+    "Escriba los 6 dígitos que muestra ahora su aplicación de autenticación.",
+    "Type the 6 digits your authenticator app shows now.",
+  ],
+  "auth.code": ["Código de 6 dígitos", "6-digit code"],
+  "auth.submit": ["Ingresar", "Sign in"],
+  "auth.startOver": ["Usar otra cuenta", "Use another account"],
+  "auth.help": [
+    "¿No puede ingresar? La administración de su clínica puede restablecer su acceso.",
+    "Cannot sign in? Your clinic's administration can reset your access.",
+  ],
+  "auth.signOut": ["Salir", "Sign out"],
+  "auth.signIn": ["Ingresar", "Sign in"],
+  "auth.idle": [
+    "La sesión se cerró porque nadie usó el panel durante 30 minutos.",
+    "You were signed out because nobody used the panel for 30 minutes.",
+  ],
+  "auth.adminOnly": [
+    "Esta sección es solo para la administración de la clínica.",
+    "This section is only for the clinic's administration.",
+  ],
+  "role.clinic_admin": ["Administración", "Administration"],
+  "role.staff": ["Personal", "Staff"],
+
+  "activate.title": ["Active su cuenta", "Activate your account"],
+  "activate.for": ["Cuenta de {name} en {clinic}. Ingresará con el correo {email}.", "Account of {name} at {clinic}. You will sign in with {email}."],
+  "activate.opening": ["Abriendo el enlace…", "Opening the link…"],
+  "activate.badLink": [
+    "Este enlace no está completo. Ábralo tal como lo recibió, o pida uno nuevo a la administración de su clínica.",
+    "This link is incomplete. Open it exactly as you received it, or ask your clinic's administration for a new one.",
+  ],
+  "activate.scan": [
+    "1. Escanee este código con una aplicación de autenticación, como Google Authenticator o Microsoft Authenticator.",
+    "1. Scan this code with an authenticator app, such as Google Authenticator or Microsoft Authenticator.",
+  ],
+  "activate.qr": ["Código QR para la aplicación de autenticación", "QR code for the authenticator app"],
+  "activate.key": ["¿No puede escanearlo? Escriba esta clave en la aplicación:", "Cannot scan it? Type this key into the app:"],
+  "activate.choose": ["2. Elija su contraseña.", "2. Choose your password."],
+  "activate.confirm": ["3. Escriba el código que muestra la aplicación.", "3. Type the code the app shows."],
+  "activate.submit": ["Activar la cuenta", "Activate the account"],
+  "activate.done": ["Cuenta activada. Espere el siguiente código e ingrese.", "Account activated. Wait for the next code and sign in."],
+  "password.new": ["Contraseña nueva", "New password"],
+  "password.hint": ["Al menos 12 caracteres. Una frase es más fácil de recordar.", "At least 12 characters. A phrase is easier to remember."],
+  "password.repeat": ["Repita la contraseña nueva", "Repeat the new password"],
+  "password.mismatch": ["Las dos contraseñas no son iguales.", "The two passwords are not the same."],
+
+  "account.title": ["Mi cuenta", "My account"],
+  "account.password": ["Cambiar la contraseña", "Change the password"],
+  "account.passwordHint": ["Las demás sesiones de su cuenta se cierran al cambiarla.", "Changing it ends every other session of your account."],
+  "account.current": ["Contraseña actual", "Current password"],
+  "account.changed": ["Contraseña cambiada.", "Password changed."],
+
+  "landing.title": ["Agendamiento de citas médicas con inteligencia artificial", "Medical appointment scheduling with artificial intelligence"],
+  "landing.lead": [
+    "Un asistente que ayuda a clínicas y consultorios a confirmar y reprogramar citas por WhatsApp. Cuando un caso lo necesita, lo atiende una persona.",
+    "An assistant that helps clinics and medical offices confirm and reschedule appointments over WhatsApp. When a case needs it, a person handles it.",
+  ],
+  "landing.contactUs": ["Escríbanos", "Contact us"],
+  "landing.what": ["Qué hace", "What it does"],
+  "landing.confirm.title": ["Confirmación de citas", "Appointment confirmation"],
+  "landing.confirm.body": [
+    "Recuerda la cita al paciente y le pide confirmar antes de la consulta, para reducir las inasistencias.",
+    "It reminds patients of the appointment and asks them to confirm before the visit, to reduce missed appointments.",
+  ],
+  "landing.move.title": ["Reprogramación sencilla", "Simple rescheduling"],
+  "landing.move.body": [
+    "El paciente recibe fechas disponibles y elige una respondiendo con un número.",
+    "The patient receives available dates and chooses one by replying with a number.",
+  ],
+  "landing.panel.title": ["Panel para la clínica", "A panel for the clinic"],
+  "landing.panel.body": [
+    "El personal ve las citas, los casos que necesitan a una persona y el resumen del día.",
+    "Staff see the appointments, the cases that need a person and a summary of the day.",
+  ],
+  "landing.data.title": ["Datos protegidos", "Protected data"],
+  "landing.data.body": [
+    "Diseñado para tratar los datos de los pacientes con cuidado, según las normas colombianas de protección de datos.",
+    "Designed to handle patient data with care, following Colombian data-protection rules.",
+  ],
+  "landing.contact": ["Contacto", "Contact"],
+  "landing.address": ["Dirección", "Address"],
+  "landing.phone": ["Teléfono", "Phone"],
+} as const;

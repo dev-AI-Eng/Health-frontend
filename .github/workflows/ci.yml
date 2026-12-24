@@ -1,0 +1,108 @@
+# Every push and every pull request. A merge to main also publishes the image and puts it in
+# staging; production is a decision of a person (production.yml). The servers are described in
+# the API's repository, in deploy/RUNBOOK.md.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" git /repo --redact --no-banner
+
+  check:
+    name: Lint, types, tests and dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # Before the types: the build writes the ones of the routes.
+      - run: npm run build
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - name: No licence that obliges to publish the code that uses it
+        run: node check-licences.mjs
+
+  image:
+    name: Image
+    runs-on: ubuntu-latest
+    needs: [secrets, check]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: docker build -t web .
+      - name: Scan
+        run: |
+          scan() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo:ro" "$TRIVY" "$@"; }
+          scan image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln,secret web
+          scan config --exit-code 1 --severity HIGH,CRITICAL --skip-dirs node_modules /repo
+      - name: It starts, and speaks TLS only
+        run: |
+          mkdir tls && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
+            -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout tls/key.pem -out tls/cert.pem 2> /dev/null
+          chmod 644 tls/key.pem
+          docker run -d --name web --read-only --tmpfs /tmp --cap-drop ALL -v "$PWD/tls:/certs:ro" -p 127.0.0.1:3000:3000 \
+            -e TLS_CERT=/certs/cert.pem -e TLS_KEY=/certs/key.pem -e NODE_EXTRA_CA_CERTS=/certs/cert.pem web
+          curl -fsS --retry 10 --retry-all-errors --cacert tls/cert.pem -o /dev/null https://localhost:3000/
+          docker exec web node healthcheck.mjs
+          ! curl -sS --max-time 5 http://localhost:3000/ 2> /dev/null | grep -q html
+      - name: Publish
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+          image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/clinic-web
+          # `main` is for the rehearsal of the API's repository; servers run a commit.
+          for tag in "$GITHUB_SHA" main; do docker tag web "$image:$tag" && docker push -q "$image:$tag"; done
+
+  staging:
+    name: Staging
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.STAGING_HOST != ''
+    needs: image
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency: staging
+    steps:
+      - name: Deploy
+        env:
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN: ${{ vars.STAGING_KNOWN_HOSTS }}
+          SERVER: ${{ vars.STAGING_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          install -m 600 /dev/stdin ~/.ssh/key <<< "$KEY"
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/key -o StrictHostKeyChecking=yes "$SERVER" "web $GITHUB_SHA"
+      - name: It answers
+        env:
+          DOMAIN: ${{ vars.STAGING_DOMAIN }}
+        run: curl -fsS --retry 5 --retry-all-errors -o /dev/null "https://$DOMAIN/sign-in"

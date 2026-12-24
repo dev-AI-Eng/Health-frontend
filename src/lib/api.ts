@@ -13,10 +13,11 @@
  *  - The API requires a loopback `Host`, which guards against DNS rebinding. A
  *    request from this process carries one; a request from a page does not.
  *  - Patient data must not reach the browser unfiltered. Fetching here means a
- *    page renders only what it chose to show, which is what the dashboard will
- *    need when roles arrive.
+ *    page renders only what it chose to show.
  */
 import "server-only";
+
+import { SESSION_COOKIE_NAME } from "./constants.ts";
 
 /** Where the Python API listens. Overridden per environment, never per request. */
 export const API_BASE = process.env.API_BASE_URL ?? "http://127.0.0.1:8000";
@@ -67,29 +68,16 @@ export class ApiError extends Error {
  * else falls through to the generic line rather than being guessed at: a wrong
  * explanation is worse than an honest "try again".
  */
-export function spanishFor(status: number, detail?: string): string {
-  // 409 and 404 from the scheduling routes carry their own Spanish, written for
-  // a receptionist and more specific than anything generic here: "ese horario
-  // ya está ocupado", "la reserva ya venció". Discarding it to say "no se pudo
-  // obtener la información" was a real defect -- it turned an actionable answer
-  // into a shrug. Only a detail that reads as Spanish is used, so an English
-  // framework message cannot reach the screen this way.
-  if ((status === 409 || status === 404) && detail && looksSpanish(detail)) {
+export function spanishFor(status: number, detail?: unknown): string {
+  // What the API wrote itself is more use than anything generic: "ese horario ya está
+  // ocupado", "el número de teléfono no es válido", "esta sección es solo para la
+  // administración de la clínica". Only a *string* counts: the framework's own validation
+  // failure is a list of English objects. A server error's detail is never shown.
+  if (status < 500 && typeof detail === "string" && looksSpanish(detail)) {
     return detail;
   }
-  // A 422 the API wrote itself says what was wrong with what was typed: "El
-  // número de teléfono no es válido." Without this it became "La consulta no es
-  // válida. Avise al equipo técnico." -- sending a receptionist who mistyped a
-  // phone number to the technical team, and throwing away the one sentence that
-  // told her how to fix it.
-  //
-  // Only a *string* detail qualifies. The framework's own validation failure
-  // puts a list of English objects in `detail`, never a string, so that case
-  // still falls through to the generic line below and nothing English reaches
-  // the screen. The `typeof` is what makes that distinction, not the language
-  // heuristic: "Value error, not a valid email" would pass `looksSpanish`.
-  if (status === 422 && typeof detail === "string" && looksSpanish(detail)) {
-    return detail;
+  if (status === 401) {
+    return "Su sesión terminó. Ingrese de nuevo.";
   }
   if (status === 404) {
     return "Esta información no está disponible en este momento.";
@@ -98,7 +86,10 @@ export function spanishFor(status: number, detail?: string): string {
     return "Ese horario ya no está disponible. Elija otro.";
   }
   if (status === 422) {
-    return "La consulta no es válida. Avise al equipo técnico.";
+    return "Algún dato no es válido. Revise lo que escribió e intente de nuevo.";
+  }
+  if (status === 429) {
+    return "Demasiadas solicitudes seguidas. Espere un minuto e intente de nuevo.";
   }
   if (status >= 500) {
     return "El sistema no pudo responder. Intente de nuevo en unos minutos.";
@@ -109,79 +100,62 @@ export function spanishFor(status: number, detail?: string): string {
 /**
  * Whether a message from the API is Spanish prose fit to show a user.
  *
- * FastAPI's own 404s and validation errors are English ("Not Found"), and the
- * generic 500 handler answers with an English sentence too. Those must not
- * reach a clinic's screen, so a detail has to look Spanish before it is shown.
+ * The framework's own messages are English ("Not Found"). An accent or a Spanish article is
+ * enough to tell; whole words only, because "Not Found" contains "no".
  */
 function looksSpanish(text: string): boolean {
-  return /[áéíóúñ¿¡]/i.test(text) || /(el|la|los|las|ya|no|está|cita|horario|elija)/i.test(text);
+  return /[áéíóúñ¿¡]/i.test(text) || /(^|\s)(el|la|los|las|un|una|su|de|ya|esta)(\s|$)/i.test(text);
 }
 
 /**
- * One GET against the API, as JSON.
+ * What the API must know about the browser behind this call: its session, and its address.
  *
- * `clinicId` is separate from `params` because every scoped route requires it
- * and forgetting it is the mistake worth making impossible rather than
- * remembering. Row-level security would return nothing, which looks like an
- * empty clinic rather than a bug.
+ * As far as the API is concerned this process is the client, so nothing travels unless it is
+ * passed. The address is what the API counts failed sign-ins and requests by.
  */
-export async function request<T>(
+async function browser(): Promise<Record<string, string>> {
+  try {
+    // Imported here because `next/headers` only resolves inside Next, and the error paths
+    // of this file are tested in plain Node.
+    const { cookies, headers } = await import("next/headers");
+    const session = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+    const address = (await headers()).get("x-forwarded-for");
+    return {
+      ...(session ? { Cookie: `${SESSION_COOKIE_NAME}=${session}` } : {}),
+      ...(address ? { "X-Forwarded-For": address } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+export interface Call {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  clinicId?: string;
+  params?: Record<string, string | number | undefined>;
+  /** Sent as JSON, unless it is a form with a file. */
+  body?: unknown;
+  /** Overrides `TIMEOUT_MS` for a call that is legitimately slower. */
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+/**
+ * One call to the API. Returns its answer, or throws an `ApiError` worded for the screen.
+ *
+ * `clinicId` is separate from `params` because the scoped routes compare it with the clinic
+ * of the session and refuse another one.
+ */
+export async function send(
   path: string,
-  {
-    method = "GET",
-    clinicId,
-    params,
-    body,
-    patientPhone,
-    timeoutMs = TIMEOUT_MS,
-  }: {
-    method?: "GET" | "POST" | "PUT";
-    clinicId?: string;
-    params?: Record<string, string | number | undefined>;
-    body?: unknown;
-    /**
-     * The patient's own phone, when this call is made *as* that patient.
-     *
-     * Sent as `X-Patient-Phone`, which is how the API decides a caller may
-     * change this appointment and no other. Omitted for a staff screen, which
-     * is the path the dashboard uses: staff act for any patient and their own
-     * authentication is M5's.
-     *
-     * A header rather than a body field, deliberately, matching the API: a
-     * body field would sit alongside the appointment's own data and a route
-     * that forgot to read it would silently accept whatever the caller sent.
-     */
-    patientPhone?: string;
-    /** Overrides `TIMEOUT_MS` for a call that is legitimately slower. */
-    timeoutMs?: number;
-  } = {},
-): Promise<T> {
+  { method = "GET", clinicId, params, body, timeoutMs = TIMEOUT_MS, signal }: Call = {},
+): Promise<Response> {
   const url = new URL(path, API_BASE);
   if (clinicId) url.searchParams.set("clinic_id", clinicId);
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
-
-  // The browser's cookies have to be forwarded explicitly: as far as the API
-  // is concerned this process is the client, so nothing travels unless it is
-  // passed. Without this, an administrator's session never reaches the API and
-  // every read comes back masked -- which is safe, and wrong.
-  //
-  // Read inside the request rather than taken as a parameter, so no call site
-  // can forget it. A failure to read them is not a reason to fail the request:
-  // no cookie means `staff`, which every screen renders correctly.
-  // Imported here rather than at the top of the file: `next/headers` only
-  // resolves inside the Next runtime, and a top-level import makes this module
-  // unloadable by the plain Node test runner that covers the error paths.
-  let cookie: string | undefined;
-  try {
-    const { headers } = await import("next/headers");
-    cookie = (await headers()).get("cookie") ?? undefined;
-  } catch {
-    // Outside a request, or no cookies: `staff`, which every screen renders
-    // correctly. Never a reason to fail the call.
-    cookie = undefined;
-  }
+  const file = body instanceof FormData;
 
   let response: Response;
   try {
@@ -190,23 +164,23 @@ export async function request<T>(
       // The data changes as imports run and as staff book, so a cached
       // response would show a receptionist a stale clinic.
       cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ?? AbortSignal.timeout(timeoutMs),
       headers: {
         Accept: "application/json",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(cookie === undefined ? {} : { Cookie: cookie }),
-        ...(patientPhone === undefined ? {} : { "X-Patient-Phone": patientPhone }),
+        ...(body === undefined || file ? {} : { "Content-Type": "application/json" }),
+        ...(await browser()),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : file ? body : JSON.stringify(body),
     });
   } catch (cause) {
     const timedOut = cause instanceof Error && cause.name === "TimeoutError";
+    // The path and not the whole address: a search carries what was typed.
     throw new ApiError(
       0,
       path,
       timedOut
-        ? `${method} ${url} timed out after ${timeoutMs}ms.`
-        : `${method} ${url} is unreachable. Is the backend running on ${API_BASE}?`,
+        ? `${method} ${API_BASE}${path} timed out after ${timeoutMs}ms.`
+        : `${method} ${API_BASE}${path} is unreachable. Is the backend running?`,
       timedOut
         ? "El sistema tardó demasiado en responder. Intente de nuevo."
         : "No hay conexión con el sistema. Intente de nuevo en unos minutos.",
@@ -216,67 +190,51 @@ export async function request<T>(
   if (!response.ok) {
     // The API answers errors as {detail, request_id}; fall back to the status
     // when it answered with something else entirely (a proxy, a crash).
-    let detail = response.statusText;
+    let detail: unknown = response.statusText;
     let requestId: string | undefined;
     try {
-      const body = (await response.json()) as { detail?: string; request_id?: string };
-      detail = body.detail ?? detail;
-      requestId = body.request_id;
+      const answer = (await response.json()) as { detail?: unknown; request_id?: string };
+      detail = answer.detail ?? detail;
+      requestId = answer.request_id;
     } catch {
       /* not JSON; the status is all we have */
     }
     throw new ApiError(
       response.status,
       path,
-      `${method} ${url} answered ${response.status}: ${detail}`,
+      `${method} ${path} answered ${response.status}: ${
+        typeof detail === "string" ? detail : JSON.stringify(detail)
+      }`,
       spanishFor(response.status, detail),
       requestId,
     );
   }
-
-  return (await response.json()) as T;
+  return response;
 }
 
-/** A read. Every existing call site uses this. */
-export const get = <T>(
-  path: string,
-  options: {
-    clinicId?: string;
-    params?: Record<string, string | number | undefined>;
-    timeoutMs?: number;
-  } = {},
-): Promise<T> => request<T>(path, options);
+/** The same, for the answers that are JSON. A 204 has no body and gives `undefined`. */
+export async function request<T>(path: string, call: Call = {}): Promise<T> {
+  const response = await send(path, call);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+/** A read. */
+export const get = <T>(path: string, call: Omit<Call, "method" | "body"> = {}): Promise<T> =>
+  request<T>(path, call);
 
 /**
  * A write.
  *
- * Writes go through the same function as reads, so one place handles the
- * timeout, the Spanish error wording and the request id. The status codes the
- * scheduling routes use are meaningful and `ApiError.status` carries them: 409
- * is "another patient took that time", not a server fault, and a caller is
+ * The status codes the scheduling routes use are meaningful and `ApiError.status` carries
+ * them: 409 is "another patient took that time", not a server fault, and a caller is
  * expected to tell the user so rather than retry.
  */
-export const post = <T>(
-  path: string,
-  options: {
-    clinicId?: string;
-    params?: Record<string, string | number | undefined>;
-    body?: unknown;
-    patientPhone?: string;
-  } = {},
-): Promise<T> => request<T>(path, { ...options, method: "POST" });
+export const post = <T>(path: string, call: Omit<Call, "method"> = {}): Promise<T> =>
+  request<T>(path, { ...call, method: "POST" });
 
 // ---------------------------------------------------------------- the shapes
 // Mirrors of the API's response models. Written from the live responses rather
 // than from the Python source, so a field that is masked there is masked here.
-
-export interface Clinic {
-  id: string;
-  name: string;
-  timezone: string;
-  locale: string;
-  created_at: string;
-}
 
 /** Counts behind the overview. `app_env` and the flag drive the mode banner. */
 export interface Summary {
@@ -285,6 +243,8 @@ export interface Summary {
   real_patient_data_allowed: boolean;
   row_counts: Record<string, number>;
   appointments_by_status: Record<string, number>;
+  /** For the menu's counter. */
+  open_cases: number;
   /** Clinic settings patient messages need and the clinic has not set. */
   missing_setup?: string[];
 }
@@ -298,10 +258,8 @@ export interface Page<T> {
 }
 
 /**
- * A patient as the API returns them.
- *
- * The identifiers arrive masked and there is no route that unmasks them: names
- * and documents are encrypted at rest, so this is what exists to show.
+ * A patient as the API returns them: the identifiers masked, for every role. The contact of
+ * one patient in full is a separate, recorded request (`revealContact`).
  */
 export interface Patient {
   id: string;
@@ -320,16 +278,9 @@ export interface Patient {
   /** Who to try when the patient does not answer. */
   secondary_contact_name: string | null;
   secondary_contact_phone_masked: string | null;
+  municipality_divipola: string | null;
+  neighborhood: string | null;
   created_at: string;
-  /**
-   * False when the `_masked` fields above carry real values.
-   *
-   * The API keeps the field names for compatibility and says which it sent
-   * with this flag, so a screen never has to guess from whether a value
-   * contains an asterisk. Masked is the default, so an older API that omits
-   * the flag is treated as masked rather than as unmasked.
-   */
-  identifiers_masked?: boolean;
 }
 
 export interface Doctor {
@@ -342,6 +293,20 @@ export interface Doctor {
   phone: string | null;
   secondary_phone: string | null;
   email: string | null;
+}
+
+/** What happened to an appointment: who did it, when and through which door. */
+export interface Change {
+  at: string;
+  /** booked, offered, confirmed, rescheduled, cancelled, no_show or completed. */
+  kind: string;
+  /** patient, staff or system. */
+  actor: string;
+  /** The member of staff, by name. Null for anybody else. */
+  actor_name: string | null;
+  channel: string | null;
+  reason: string | null;
+  cancelled_by: string | null;
 }
 
 export interface Appointment {
@@ -363,42 +328,45 @@ export interface Appointment {
   location_id: string;
   location_name: string;
   appointment_type: string;
+  /** The newest change. Null for an appointment that arrived in an import. */
+  last_change: Change | null;
 }
 
 // ------------------------------------------------------------------ requests
 
-export const listClinics = () => get<Clinic[]>("/review/clinics");
-
 export const getSummary = (clinicId: string) => get<Summary>("/review/summary", { clinicId });
 
+export type PatientSearch = {
+  name?: string;
+  phone?: string;
+  document_number?: string;
+};
+
 /**
- * Patients of the clinic, optionally narrowed to one exact phone or document.
+ * Patients of the clinic, optionally narrowed.
  *
- * Both are exact matches: names and identifiers are encrypted at rest, so the
- * API can ask a blind index "is this the number?" and cannot ask "does this
- * start with". The API canonicalises what is typed ("300 111 2233",
- * "1.020.304.050") before looking it up, so callers pass the text as typed.
+ * The name may be part of it, in any order, with or without accents. A phone and a document
+ * match exactly, because they are encrypted; the API canonicalises what is typed ("300 111
+ * 2233", "1.020.304.050") before looking it up.
  */
 export const listPatients = (
   clinicId: string,
-  params?: { limit?: number; offset?: number; phone?: string; documentNumber?: string },
-) =>
-  get<Page<Patient>>("/review/patients", {
-    clinicId,
-    params: {
-      limit: params?.limit,
-      offset: params?.offset,
-      phone: params?.phone,
-      document_number: params?.documentNumber,
-    },
-  });
+  params: PatientSearch & { limit?: number; offset?: number } = {},
+) => get<Page<Patient>>("/review/patients", { clinicId, params });
 
 export const listDoctors = (clinicId: string, params?: { limit?: number; offset?: number }) =>
   get<Page<Doctor>>("/review/doctors", { clinicId, params });
 
 export const listAppointments = (
   clinicId: string,
-  params?: { limit?: number; offset?: number; status?: string },
+  params?: {
+    limit?: number;
+    offset?: number;
+    status?: string;
+    doctor_id?: string;
+    date_from?: string;
+    date_to?: string;
+  },
 ) => get<Page<Appointment>>("/review/appointments", { clinicId, params });
 
 // ------------------------------------------------- reference data for booking
@@ -445,14 +413,30 @@ export interface Escalation {
   id: string;
   clinic_id: string;
   reason: string;
+  /** Who opened it: the WhatsApp agent, the daily check, or the patient by asking. */
+  origin: "agent" | "daily_check" | "patient";
   status: "open" | "resolved";
   detail_es: string;
   context: Record<string, unknown>;
   created_at: string;
   resolved_at: string | null;
+  resolution_note: string | null;
+  resolved_by_name: string | null;
   patient_id: string | null;
   patient_name: string | null;
+  patient_document_masked: string | null;
+  patient_phone_masked: string | null;
+  patient_email_masked: string | null;
   appointment_id: string | null;
+  appointment: {
+    id: string;
+    start: string;
+    end: string;
+    status: string;
+    doctor_name: string;
+    location_name: string;
+    appointment_type: string;
+  } | null;
 }
 
 export const listEscalations = (
@@ -460,8 +444,8 @@ export const listEscalations = (
   params?: { status?: "open" | "resolved"; limit?: number; offset?: number },
 ) => get<Page<Escalation>>("/review/escalations", { clinicId, params });
 
-export const resolveEscalation = (clinicId: string, escalationId: string) =>
-  post<Escalation>(`/review/escalations/${escalationId}/resolve`, { clinicId });
+export const resolveEscalation = (clinicId: string, escalationId: string, note: string) =>
+  post<Escalation>(`/review/escalations/${escalationId}/resolve`, { clinicId, body: { note } });
 
 // ----------------------------------------------------------------- the writes
 
@@ -483,51 +467,26 @@ export interface BookRequest {
   appointment_type_id: string;
   start: string;
   duration_minutes: number;
+  /** Books outside the doctor's working hours. Never over another appointment. */
+  override_reason?: string;
   idempotency_key?: string;
 }
 
 export const bookAppointment = (clinicId: string, body: BookRequest) =>
   post<Appointment>("/review/appointments", { clinicId, body });
 
-/** A booking held for a few minutes while the patient decides. */
-export const holdSlot = (
-  clinicId: string,
-  body: BookRequest & { minutes?: number },
-) => post<Appointment>("/review/appointments/holds", { clinicId, body });
-
-export const confirmHold = (
-  clinicId: string,
-  appointmentId: string,
-  patientPhone?: string,
-) =>
-  post<Appointment>(`/review/appointments/${appointmentId}/confirm`, {
-    clinicId,
-    patientPhone,
-  });
-
 /**
- * Cancel an appointment.
- *
- * `patientPhone` makes this a *patient* cancelling their own appointment: the
- * API resolves the number against the clinic's phone bindings and refuses the
- * call for anybody else's row. Omit it for the staff dashboard, which may
- * cancel any appointment in the clinic.
- *
- * Omitting it is not "no authorisation" so much as "the staff path", whose own
- * authentication is M5. Stated here because the difference is invisible at the
- * call site otherwise.
+ * The clinic confirms, for a patient who said yes by phone. On a time that is only held, it
+ * books it.
  */
+export const confirmAppointment = (clinicId: string, appointmentId: string) =>
+  post<Appointment>(`/review/appointments/${appointmentId}/confirm`, { clinicId });
+
 export const cancelAppointment = (
   clinicId: string,
   appointmentId: string,
-  reason?: string,
-  patientPhone?: string,
-) =>
-  post<Appointment>(`/review/appointments/${appointmentId}/cancel`, {
-    clinicId,
-    body: { reason: reason ?? null },
-    patientPhone,
-  });
+  body: { reason?: string; cancelled_by?: string },
+) => post<Appointment>(`/review/appointments/${appointmentId}/cancel`, { clinicId, body });
 
 /**
  * Move an appointment. Answers with the **new** appointment, not the old one.
@@ -539,98 +498,11 @@ export const cancelAppointment = (
 export const rescheduleAppointment = (
   clinicId: string,
   appointmentId: string,
-  body: { start: string; duration_minutes: number; idempotency_key?: string },
-  patientPhone?: string,
-) =>
-  post<Appointment>(`/review/appointments/${appointmentId}/reschedule`, {
-    clinicId,
-    body,
-    patientPhone,
-  });
-
-
-// -------------------------------------------------------------- the session
-
-/** What role a browser has on the review surface. */
-export type Role = "staff" | "admin";
-
-export interface SessionInfo {
-  role: Role;
-  expires_in_seconds: number;
-}
-
-/**
- * Ask the API what role this browser's cookie proves.
- *
- * The cookie has to be forwarded explicitly: this process is the client as far
- * as the API is concerned, so nothing travels unless it is passed. Sent as a
- * raw `Cookie` header rather than by name, so a renamed cookie is the API's
- * business rather than something this file has to learn.
- */
-export async function readSession(cookieHeader: string | undefined): Promise<SessionInfo> {
-  if (!cookieHeader) return { role: "staff", expires_in_seconds: 0 };
-  try {
-    const response = await fetch(new URL("/review/session", API_BASE), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: "application/json", Cookie: cookieHeader },
-    });
-    if (!response.ok) return { role: "staff", expires_in_seconds: 0 };
-    return (await response.json()) as SessionInfo;
-  } catch {
-    // An unreachable API is not a reason to claim a role. Masked is the floor,
-    // and every screen renders correctly under it.
-    return { role: "staff", expires_in_seconds: 0 };
-  }
-}
-
-/**
- * Sign in. Returns the API's `Set-Cookie` so the action can pass it on.
- *
- * The raw header is returned rather than parsed: the API decides the cookie's
- * name, lifetime and flags, and re-deriving them here would mean two places
- * disagreeing about a security boundary the first time one changes.
- */
-export async function signInUpstream(
-  password: string,
-): Promise<{ ok: boolean; status: number; setCookie: string | null }> {
-  const response = await fetch(new URL("/review/session", API_BASE), {
-    method: "POST",
-    cache: "no-store",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ password }),
-  });
-  return {
-    ok: response.ok,
-    status: response.status,
-    setCookie: response.headers.get("set-cookie"),
-  };
-}
-
-/**
- * Sign out upstream.
- *
- * The session token is a signed HMAC rather than a stored record, so deleting
- * this process's cookie is already enough to end the session — nothing on the
- * API side outlives it. This call is still made, because the API owns the
- * cookie it set and `DELETE /review/session` is how it clears it; leaving that
- * to a second implementation here is how the two drift apart.
- *
- * Failure is deliberately ignored. Signing out must never leave somebody
- * signed in because the API was unreachable, and the caller deletes the local
- * cookie either way.
- */
-export async function signOutUpstream(cookieHeader: string | undefined): Promise<void> {
-  if (!cookieHeader) return;
-  try {
-    await fetch(new URL("/review/session", API_BASE), {
-      method: "DELETE",
-      cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: "application/json", Cookie: cookieHeader },
-    });
-  } catch {
-    // Unreachable API: the local cookie still goes.
-  }
-}
+  body: {
+    start: string;
+    duration_minutes: number;
+    doctor_id?: string;
+    location_id?: string;
+    override_reason?: string;
+  },
+) => post<Appointment>(`/review/appointments/${appointmentId}/reschedule`, { clinicId, body });

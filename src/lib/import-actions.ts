@@ -16,6 +16,7 @@
  */
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 
 import { ApiError } from "@/lib/api";
 import {
@@ -28,9 +29,9 @@ import {
   type ImportSession,
   type ImportValidation,
 } from "@/lib/api-import";
-import { currentClinic } from "@/lib/clinic";
 import { translator } from "@/lib/i18n";
 import { currentLocale } from "@/lib/locale";
+import { requireSession } from "@/lib/session";
 
 export type ImportResult<T> =
   | { ok: true; data: T; message?: string }
@@ -38,6 +39,7 @@ export type ImportResult<T> =
 
 /** Turn a thrown error into something a reviewer can act on. */
 async function failure<T>(error: unknown, fallbackKey: "upload" | "generic"): Promise<ImportResult<T>> {
+  unstable_rethrow(error); // the redirect to sign in
   const t = translator(await currentLocale());
   if (error instanceof ApiError) {
     console.error(`[import] ${error.message}`);
@@ -65,7 +67,7 @@ export async function upload(form: FormData): Promise<ImportResult<ImportSession
       return { ok: false, message: t("import.noFile") };
     }
 
-    const clinic = await currentClinic();
+    const { clinic } = await requireSession();
     const session = await uploadSpreadsheet(
       clinic.id,
       file.name,
@@ -87,7 +89,7 @@ export async function upload(form: FormData): Promise<ImportResult<ImportSession
  */
 export async function correctMapping(form: FormData): Promise<ImportResult<ImportSession>> {
   try {
-    const clinic = await currentClinic();
+    const { clinic } = await requireSession();
     const sessionId = String(form.get("session_id") ?? "");
     const sheet = String(form.get("sheet") ?? "");
     if (!sessionId || !sheet) {
@@ -128,7 +130,7 @@ export async function correctMapping(form: FormData): Promise<ImportResult<Impor
  */
 export async function answerStructure(form: FormData): Promise<ImportResult<ImportSession>> {
   try {
-    const clinic = await currentClinic();
+    const { clinic } = await requireSession();
     const sessionId = String(form.get("session_id") ?? "");
     const id = String(form.get("question_id") ?? "");
     const approved = form.get("approved") === "true";
@@ -149,7 +151,7 @@ export async function answerStructure(form: FormData): Promise<ImportResult<Impo
 /** Convert every row and report what blocks the commit. */
 export async function validate(form: FormData): Promise<ImportResult<ImportValidation>> {
   try {
-    const clinic = await currentClinic();
+    const { clinic } = await requireSession();
     const sessionId = String(form.get("session_id") ?? "");
     const validation = await validateImport(clinic.id, sessionId);
     revalidatePath(`/import/${sessionId}`);
@@ -174,14 +176,14 @@ export async function validate(form: FormData): Promise<ImportResult<ImportValid
  */
 export async function commit(form: FormData): Promise<ImportResult<ImportCommit>> {
   try {
-    const clinic = await currentClinic();
+    const { clinic } = await requireSession();
     const sessionId = String(form.get("session_id") ?? "");
     const committed = await commitImport(clinic.id, sessionId);
 
     revalidatePath(`/import/${sessionId}`);
     revalidatePath("/patients");
     revalidatePath("/appointments");
-    revalidatePath("/");
+    revalidatePath("/overview");
     return { ok: true, data: committed, message: committed.message };
   } catch (error) {
     return failure<ImportCommit>(error, "generic");

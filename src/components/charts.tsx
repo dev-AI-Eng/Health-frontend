@@ -303,7 +303,7 @@ export function StackedColumns({
   return (
     <div>
       <Legend series={series} />
-      <div className="grid grid-cols-[2rem_1fr] gap-2">
+      <div className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2">
         <div className="text-muted-foreground flex h-48 flex-col justify-between text-right text-[0.65rem] tabular-nums">
           {ticks.map((tick) => (
             <span key={tick} className="-translate-y-1/2 first:translate-y-0 last:translate-y-0">
@@ -325,7 +325,7 @@ export function StackedColumns({
                 <div
                   key={column.key}
                   tabIndex={0}
-                  className="group relative flex h-full flex-1 items-end justify-center outline-none focus-visible:ring-2"
+                  className="group relative flex h-full min-w-0 flex-1 items-end justify-center outline-none focus-visible:ring-2"
                 >
                   <div
                     className="flex w-full max-w-6 flex-col-reverse gap-0.5 overflow-hidden rounded-t group-hover:opacity-85"
@@ -361,7 +361,7 @@ export function StackedColumns({
         <span />
         <div className="text-muted-foreground flex gap-0.5 text-[0.65rem]">
           {columns.map((column) => (
-            <span key={column.key} className="flex-1 overflow-visible text-center whitespace-nowrap">
+            <span key={column.key} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">
               {column.tick ?? ""}
             </span>
           ))}
