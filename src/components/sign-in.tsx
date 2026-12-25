@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { TextField } from "@/components/fields";
 import { SubmitButton, useAction } from "@/components/forms";
 import { Button } from "@/components/ui/button";
+import { cn } from "cn";
+
 import type { ActionResult } from "@/lib/action-result";
 import type { Enrolment } from "@/lib/auth-actions";
 import { type Locale, translator } from "@/lib/i18n";
@@ -23,7 +25,45 @@ function CodeField({ label, autoFocus }: { label: string; autoFocus?: boolean })
       inputMode="numeric"
       pattern="[0-9]{6}"
       maxLength={6}
+      inputClassName="h-14 text-center font-mono text-2xl tracking-[0.5em] md:text-2xl"
     />
+  );
+}
+
+/** Where one is in the two steps, and what this one asks. */
+function StepHeading({ step, title, hint, locale }: { step: 1 | 2; title: string; hint: string; locale: Locale }) {
+  return (
+    <div className="mb-8">
+      <div className="mb-6 flex gap-1.5" aria-hidden>
+        <span className="bg-primary h-1 flex-1 rounded-full" />
+        <span className={cn("h-1 flex-1 rounded-full transition-colors", step === 2 ? "bg-primary" : "bg-border")} />
+      </div>
+      <p className="text-muted-foreground text-sm">{translator(locale)("auth.step").replace("{n}", String(step))}</p>
+      <h1 className="mt-1 text-3xl font-semibold tracking-tight text-balance">{title}</h1>
+      <p className="text-muted-foreground mt-2 text-sm">{hint}</p>
+    </div>
+  );
+}
+
+/** A password that can be looked at before it is sent. */
+function PasswordField({ locale }: { locale: Locale }) {
+  const t = translator(locale);
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <TextField
+        label={t("auth.password")}
+        name="password"
+        type={shown ? "text" : "password"}
+        required
+        autoComplete="current-password"
+        maxLength={200}
+        inputClassName="h-12 pr-24"
+      />
+      <Button type="button" variant="ghost" size="sm" className="text-muted-foreground absolute right-2 bottom-2" onClick={() => setShown(!shown)}>
+        {t(shown ? "auth.hide" : "auth.show")}
+      </Button>
+    </div>
   );
 }
 
@@ -42,45 +82,78 @@ export function SignIn({
   const t = translator(locale);
   const [coding, setCoding] = useState(false);
   const [refused, setRefused] = useState("");
+  const [email, setEmail] = useState("");
 
   async function tell(step: typeof signIn, form: FormData): Promise<ActionResult> {
     setRefused("");
     const result = await step(form);
     // Nothing comes back when the code was right: the server has moved on to the next page.
     if (result && !result.ok) setRefused(result.message);
-    else if (result?.ok) setCoding(true);
+    else if (result?.ok) {
+      setEmail(String(form.get("email") ?? ""));
+      setCoding(true);
+    }
     return result;
   }
   const password = useQuiet((form) => tell(signIn, form));
   const code = useQuiet((form) => tell(confirmCode, form));
 
   const problem = refused ? (
-    <p role="alert" className="text-destructive text-sm">
+    <p role="alert" className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-3 py-2.5 text-sm">
       {refused}
     </p>
   ) : null;
 
   if (!coding) {
     return (
-      <form key="password" onSubmit={password.onSubmit} className="grid gap-4">
-        <TextField label={t("auth.email")} name="email" type="email" required autoFocus autoComplete="username" maxLength={254} />
-        <TextField label={t("auth.password")} name="password" type="password" required autoComplete="current-password" maxLength={200} />
-        {problem}
-        <SubmitButton pending={password.pending} label={t("auth.continue")} />
-      </form>
+      <>
+        <StepHeading step={1} title={t("auth.title")} hint={t("auth.subtitle")} locale={locale} />
+        <form key="password" onSubmit={password.onSubmit} className="grid gap-5">
+          <TextField
+            label={t("auth.email")}
+            name="email"
+            type="email"
+            required
+            autoFocus
+            autoComplete="username"
+            maxLength={254}
+            defaultValue={email}
+            inputClassName="h-12"
+          />
+          <PasswordField locale={locale} />
+          {problem}
+          <SubmitButton pending={password.pending} label={t("auth.continue")} size="lg" />
+        </form>
+        <p className="text-muted-foreground mt-8 text-sm text-pretty">{t("auth.help")}</p>
+      </>
     );
   }
   return (
-    <form key="code" onSubmit={code.onSubmit} className="grid gap-4">
-      <p className="text-muted-foreground text-sm">{t("auth.codeSubtitle")}</p>
-      <input type="hidden" name="next" value={next} />
-      <CodeField label={t("auth.code")} autoFocus />
-      {problem}
-      <SubmitButton pending={code.pending} label={t("auth.submit")} />
-      <Button type="button" variant="ghost" onClick={() => { setCoding(false); setRefused(""); }}>
-        {t("auth.startOver")}
-      </Button>
-    </form>
+    <>
+      <StepHeading step={2} title={t("auth.codeTitle")} hint={t("auth.codeSubtitle")} locale={locale} />
+      <form key="code" onSubmit={code.onSubmit} className="grid gap-5">
+        <input type="hidden" name="next" value={next} />
+        <CodeField label={t("auth.code")} autoFocus />
+        {problem}
+        <SubmitButton pending={code.pending} label={t("auth.submit")} size="lg" />
+      </form>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+        <p className="text-muted-foreground min-w-0 truncate text-sm">{t("auth.codeFor").replace("{email}", email)}</p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-mx-2.5"
+          onClick={() => {
+            setCoding(false);
+            setRefused("");
+          }}
+        >
+          <ArrowLeft aria-hidden />
+          {t("auth.startOver")}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -149,8 +222,8 @@ export function Activate({
     );
   }
   return (
-    <form onSubmit={onSubmit} className="grid gap-5">
-      <p className="text-sm">
+    <form onSubmit={onSubmit} className="grid gap-8">
+      <p className="text-muted-foreground -mt-4 text-sm">
         {t("activate.for")
           .replace("{name}", enrolment.full_name)
           .replace("{clinic}", enrolment.clinic_name)
@@ -163,7 +236,7 @@ export function Activate({
         <p className="text-sm font-medium">{t("activate.scan")}</p>
         {/* A picture drawn by our own API, already inside the answer. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={enrolment.totp_qr} alt={t("activate.qr")} className="size-48 justify-self-center rounded-md bg-white p-2" />
+        <img src={enrolment.totp_qr} alt={t("activate.qr")} className="size-48 justify-self-center rounded-xl border bg-white p-3" />
         <p className="text-muted-foreground text-xs">{t("activate.key")}</p>
         <code className="bg-muted rounded-md px-3 py-2 text-center text-sm break-all select-all">{enrolment.totp_secret}</code>
       </div>
@@ -176,7 +249,7 @@ export function Activate({
         <p className="text-sm font-medium">{t("activate.confirm")}</p>
         <CodeField label={t("auth.code")} />
       </div>
-      <SubmitButton pending={pending} label={t("activate.submit")} />
+      <SubmitButton pending={pending} label={t("activate.submit")} size="lg" />
     </form>
   );
 }

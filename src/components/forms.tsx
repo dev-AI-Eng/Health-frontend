@@ -76,15 +76,17 @@ export function SubmitButton({
   pending,
   label,
   destructive = false,
+  size,
   className,
 }: {
   pending: boolean;
   label: string;
   destructive?: boolean;
+  size?: "lg";
   className?: string;
 }) {
   return (
-    <Button type="submit" disabled={pending} variant={destructive ? "destructive" : "default"} className={className}>
+    <Button type="submit" disabled={pending} variant={destructive ? "destructive" : "default"} size={size} className={className}>
       {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
       {label}
     </Button>

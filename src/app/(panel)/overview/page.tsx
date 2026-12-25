@@ -5,6 +5,8 @@ import {
   CalendarDays,
   CalendarPlus,
   ClipboardList,
+  CalendarClock,
+  CalendarRange,
   Inbox,
   ListChecks,
   MapPin,
@@ -17,10 +19,10 @@ import { cn } from "cn";
 
 import { BarList, Delta, Meter, SegmentedBar, type Series, StackedColumns } from "@/components/charts";
 import { LiveUpdates } from "@/components/live";
-import { ApiFailure, PageHeading } from "@/components/page";
+import { ApiFailure, Empty, PageHeading, StatusBadge } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getSummary, listEscalations } from "@/lib/api";
+import { getSummary, listAppointments, listEscalations } from "@/lib/api";
 import {
   type DetailPage,
   type DoctorReport,
@@ -35,7 +37,7 @@ import { type CopyKey, intlLocale, type Locale, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
 import { isAdmin } from "@/lib/session";
-import { dayTime } from "@/lib/when";
+import { dayTime, plainDate } from "@/lib/when";
 import {
   clinicDay,
   lastDays,
@@ -100,13 +102,18 @@ export default async function OverviewPage({
   const range = lastDays(days);
   const before = previousRange(range);
   const soon = nextDays(14);
+  const { start_date: today } = soon;
+  const { end_date: weekEnd } = nextDays(7);
 
   const result = await load("overview", async (clinic, session) => {
     const admin = isAdmin(session);
-    const [summary, queue, noReply, report, previous, detail, doctors, setup] = await Promise.all([
+    const [summary, queue, noReply, onDay, inWeek, report, previous, detail, doctors, setup] = await Promise.all([
       getSummary(clinic.id),
       listEscalations(clinic.id, { status: "open", limit: 200 }),
       getFollowUp(clinic.id, { ...soon, response: "no_response", limit: 6 }),
+      // Only how many: each patient returned is an entry in the audit log, so only those shown.
+      listAppointments(clinic.id, { date_from: today, date_to: today, limit: 1 }),
+      listAppointments(clinic.id, { date_from: today, date_to: weekEnd, limit: 6 }),
       // The figures of the reports are the administration's; staff get what needs doing.
       admin ? getReportSummary(clinic.id, range) : null,
       admin ? getReportSummary(clinic.id, before) : null,
@@ -115,12 +122,12 @@ export default async function OverviewPage({
       admin ? getSetup(clinic.id) : null,
     ]);
     const figures = report && previous && detail && doctors ? { report, previous, detail, doctors } : null;
-    return { summary, queue, noReply: noReply.items, figures, missing: setup?.steps.filter((step) => !step.done).length ?? 0 };
+    return { summary, queue, noReply, onDay: onDay.total, inWeek, figures, missing: setup?.steps.filter((step) => !step.done).length ?? 0 };
   });
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { summary, queue, noReply, figures, missing } = result.data;
+  const { summary, queue, noReply, onDay, inWeek, figures, missing } = result.data;
 
   const nf = new Intl.NumberFormat(intlLocale(locale));
   // --- open cases by reason
@@ -170,10 +177,12 @@ export default async function OverviewPage({
       {/* Stated plainly: while this is on, the API refuses real patient data
           outright and everything here is invented. */}
       {!summary.real_patient_data_allowed ? (
-        <p className="mb-5 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/25">
-          <ShieldCheck className="size-4 shrink-0 text-amber-700 dark:text-amber-300" />
-          <span className="font-medium">{t("overview.syntheticTitle")}</span>
-          <span className="text-muted-foreground">{t("overview.syntheticBody")}</span>
+        <p className="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm dark:border-amber-900/60 dark:bg-amber-950/25">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden />
+          <span>
+            <span className="font-medium">{t("overview.syntheticTitle")}</span>{" "}
+            <span className="text-muted-foreground">{t("overview.syntheticBody")}</span>
+          </span>
         </p>
       ) : null}
 
@@ -182,33 +191,43 @@ export default async function OverviewPage({
       {summary.missing_setup?.includes("public_phone_e164") ? (
         <p
           role="alert"
-          className="mb-5 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-2 text-sm dark:border-rose-900/60 dark:bg-rose-950/25"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-2 text-sm dark:border-rose-900/60 dark:bg-rose-950/25"
         >
-          <PhoneCall className="size-4 shrink-0 text-rose-700 dark:text-rose-300" />
-          <span className="font-medium">{t("overview.noPhoneTitle")}</span>
-          <span className="text-muted-foreground">{t("overview.noPhoneBody")}</span>
+          <PhoneCall className="mt-0.5 size-4 shrink-0 text-rose-700 dark:text-rose-300" aria-hidden />
+          <span>
+            <span className="font-medium">{t("overview.noPhoneTitle")}</span>{" "}
+            <span className="text-muted-foreground">{t("overview.noPhoneBody")}</span>
+          </span>
         </p>
       ) : null}
 
-      {/* The queue first, when there is one: the only figure that is a task. */}
-      {queue.total > 0 ? (
-        <Link href="/escalations" className="group mb-5 block">
-          <Card className="border-amber-200 py-0 transition-colors group-hover:border-amber-300 dark:border-amber-900/60 dark:group-hover:border-amber-800">
-            <CardContent className="flex items-center gap-4 py-3">
-              <span className="status-held grid size-9 shrink-0 place-items-center rounded-lg ring-1 ring-inset">
-                <Inbox className="size-4" />
-              </span>
-              <p className="min-w-0 flex-1 text-sm">
-                <span className="font-medium">
-                  {nf.format(queue.total)} {queue.total === 1 ? t("pending.countOne") : t("pending.countMany")}
-                </span>{" "}
-                <span className="text-muted-foreground">{t("pending.explainerShort")}</span>
-              </p>
-              <ArrowRight className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-            </CardContent>
-          </Card>
-        </Link>
-      ) : null}
+      {/* The day first: what is coming, and what needs a person. One strip, read left to right. */}
+      <Card className="mb-5 overflow-hidden py-0">
+        <ul className="bg-border grid grid-cols-2 gap-px xl:grid-cols-4">
+          {[
+            { label: t("dash.today"), value: onDay, icon: CalendarClock, href: `/appointments?from=${today}&to=${today}` },
+            { label: t("dash.week"), value: inWeek.total, icon: CalendarDays, href: `/appointments?from=${today}&to=${weekEnd}` },
+            { label: t("dash.toResolve"), value: queue.total, icon: Inbox, href: "/escalations", urgent: queue.total > 0 },
+            { label: t("dash.toCall"), value: noReply.total, icon: PhoneCall, href: "/follow-up", urgent: noReply.total > 0 },
+          ].map(({ label, value, icon: Icon, href, urgent }) => (
+            <li key={label} className="bg-card">
+              <Link href={href} className="group hover:bg-accent/40 block h-full px-4 py-4 transition-colors sm:px-6 sm:py-5">
+                <span className="text-muted-foreground flex items-center gap-2 text-sm">
+                  <Icon className={cn("size-4 shrink-0", urgent ? "text-amber-600 dark:text-amber-300" : "text-primary")} aria-hidden />
+                  {label}
+                </span>
+                <span className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-3xl font-semibold tracking-tight sm:text-4xl">{nf.format(value)}</span>
+                  <ArrowRight
+                    className="text-muted-foreground size-4 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                    aria-hidden
+                  />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       {missing > 0 ? (
         <Link href="/setup" className="group mb-5 block">
@@ -216,7 +235,7 @@ export default async function OverviewPage({
             <CardContent className="flex items-center gap-4 py-3 text-sm">
               <ListChecks className="text-primary size-5 shrink-0" aria-hidden />
               <p className="flex-1">
-                <span className="font-medium">{missing}</span> {t("setup.pendingSteps")}
+                <span className="font-medium">{missing}</span> {t(missing === 1 ? "setup.pendingStep" : "setup.pendingSteps")}
               </p>
               <ArrowRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
             </CardContent>
@@ -224,9 +243,39 @@ export default async function OverviewPage({
         </Link>
       ) : null}
 
-      {figures ? <Figures {...figures} range={range} days={days} locale={locale} /> : null}
+      <section className="mb-8 grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Panel
+          title={t("dash.next")}
+          action={
+            <Link href="/appointments" className="text-primary text-sm font-medium hover:underline">
+              {t("dash.seeAll")}
+            </Link>
+          }
+        >
+          {inWeek.items.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{t("dash.nextNone")}</p>
+          ) : (
+            <ul className="-my-3 divide-y">
+              {inWeek.items.map((appointment) => (
+                <li key={appointment.id} className="flex items-center gap-4 py-3">
+                  <span className="border-primary/60 w-32 shrink-0 border-l-2 pl-3 text-sm leading-tight sm:w-44">
+                    {when.format(new Date(appointment.start))}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <Link href={`/patients/${appointment.patient_id}`} className="hover:text-primary block truncate text-sm font-medium">
+                      {appointment.patient_name}
+                    </Link>
+                    <span className="text-muted-foreground block truncate text-xs">
+                      {appointment.doctor_name} · {appointment.specialty}
+                    </span>
+                  </span>
+                  <StatusBadge status={appointment.status} locale={locale} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
 
-      <section className="mb-5">
         <Panel title={t("dash.attention")}>
           <h3 className="text-muted-foreground mb-2 text-xs font-medium">{t("dash.openCases")}</h3>
           {reasonRows.length === 0 ? (
@@ -243,11 +292,11 @@ export default async function OverviewPage({
               {t("dash.seeAll")}
             </Link>
           </div>
-          {noReply.length === 0 ? (
+          {noReply.items.length === 0 ? (
             <p className="text-muted-foreground text-sm">{t("dash.nobodyToCall")}</p>
           ) : (
             <ul className="divide-y">
-              {noReply.map((row) => (
+              {noReply.items.map((row) => (
                 <li key={row.appointment_id}>
                   <Link
                     href={`/patients/${row.patient_id}`}
@@ -265,6 +314,8 @@ export default async function OverviewPage({
           )}
         </Panel>
       </section>
+
+      {figures ? <Figures {...figures} range={range} days={days} locale={locale} /> : null}
 
       <Panel title={t("dash.registry")}>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -406,14 +457,14 @@ function Figures({
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <nav className="bg-muted inline-flex rounded-lg p-1">
+        <nav className="bg-muted flex w-full rounded-lg border p-1 sm:w-auto">
           {PRESET_DAYS.map((n) => (
             <Link
               key={n}
               href={`/overview?days=${n}`}
               aria-current={n === days ? "page" : undefined}
               className={cn(
-                "rounded-md px-3 py-1 text-sm font-medium transition-colors",
+                "flex-1 rounded-md px-3 py-1.5 text-center text-sm font-medium whitespace-nowrap transition-colors max-sm:px-1 max-sm:text-xs",
                 n === days ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -423,7 +474,7 @@ function Figures({
         </nav>
         <div className="flex items-center gap-3">
           <span className="text-muted-foreground text-xs tabular-nums">
-            {range.start_date} → {range.end_date}
+            {plainDate(locale, range.start_date)} – {plainDate(locale, range.end_date)}
           </span>
           <Button asChild variant="outline" size="sm">
             <Link href={`/reports?${withRange(range)}`}>
@@ -434,69 +485,78 @@ function Figures({
         </div>
       </div>
 
-      <section className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((kpi) => (
-          <Link key={kpi.label} href={reportsHref} className="group">
-            <Card className="h-full py-0 transition-colors group-hover:border-primary/40">
-              <CardContent className="px-5 py-4">
-                <p className="text-muted-foreground text-xs font-medium">{kpi.label}</p>
-                <p className="mt-1 text-3xl font-semibold tracking-tight">{kpi.value}</p>
-                {kpi.meter !== undefined ? <Meter value={kpi.meter} label={kpi.label} /> : null}
-                <div className="mt-2 min-h-4">{kpi.delta}</div>
-                {kpi.foot ? (
-                  <p className="text-muted-foreground mt-2 font-mono text-[0.6rem] leading-tight">{kpi.foot}</p>
-                ) : null}
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
-      </section>
+      {report.funnel.scheduled === 0 && detail.total === 0 ? (
+        // A row of zeros and an empty chart say less than one sentence.
+        <Card className="mb-5 py-0">
+          <Empty icon={<CalendarRange className="size-5" />}>{t("dash.emptyPeriod")}</Empty>
+        </Card>
+      ) : (
+        <>
+          <section className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {kpis.map((kpi) => (
+              <Link key={kpi.label} href={reportsHref} className="group">
+                <Card className="h-full py-0 transition-colors group-hover:border-primary/40">
+                  <CardContent className="px-5 py-4">
+                    <p className="text-muted-foreground text-xs font-medium">{kpi.label}</p>
+                    <p className="mt-1 text-3xl font-semibold tracking-tight">{kpi.value}</p>
+                    {kpi.meter !== undefined ? <Meter value={kpi.meter} label={kpi.label} /> : null}
+                    <div className="mt-2 min-h-4">{kpi.delta}</div>
+                    {kpi.foot ? (
+                      <p className="text-muted-foreground mt-2 text-[0.7rem] leading-snug">{kpi.foot}</p>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </section>
 
-      <section className="mb-5 grid gap-4 lg:grid-cols-3">
-        <Panel title={t(weekly ? "dash.weekly" : "dash.daily")} className="lg:col-span-2">
-          <StackedColumns
-            series={series}
-            columns={columns}
-            labels={{ table: t("dash.table"), period: t("dash.period"), total: t("dash.total") }}
-          />
-          {detail.total > detail.rows.length ? (
-            <p className="text-muted-foreground mt-2 text-xs">
-              {t("dash.capped")
-                .replace("{shown}", nf.format(detail.rows.length))
-                .replace("{total}", nf.format(detail.total))}
-            </p>
-          ) : null}
-        </Panel>
-        <Panel title={t("dash.statusMix")}>
-          <p className="mb-4">
-            <span className="text-4xl font-semibold tracking-tight">{nf.format(detail.rows.length)}</span>{" "}
-            <span className="text-muted-foreground text-sm">{t("count.appointments").toLowerCase()}</span>
-          </p>
-          <SegmentedBar
-            label={t("dash.statusMix")}
-            parts={series.map((s, index) => ({ name: s.name, color: s.color, value: statusTotals[index] ?? 0 }))}
-          />
-        </Panel>
-      </section>
+          <section className="mb-5 grid gap-4 lg:grid-cols-3">
+            <Panel title={t(weekly ? "dash.weekly" : "dash.daily")} className="lg:col-span-2">
+              <StackedColumns
+                series={series}
+                columns={columns}
+                labels={{ table: t("dash.table"), period: t("dash.period"), total: t("dash.total") }}
+              />
+              {detail.total > detail.rows.length ? (
+                <p className="text-muted-foreground mt-2 text-xs">
+                  {t("dash.capped")
+                    .replace("{shown}", nf.format(detail.rows.length))
+                    .replace("{total}", nf.format(detail.total))}
+                </p>
+              ) : null}
+            </Panel>
+            <Panel title={t("dash.statusMix")}>
+              <p className="mb-4">
+                <span className="text-4xl font-semibold tracking-tight">{nf.format(detail.rows.length)}</span>{" "}
+                <span className="text-muted-foreground text-sm">{t("count.appointments").toLowerCase()}</span>
+              </p>
+              <SegmentedBar
+                label={t("dash.statusMix")}
+                parts={series.map((s, index) => ({ name: s.name, color: s.color, value: statusTotals[index] ?? 0 }))}
+              />
+            </Panel>
+          </section>
 
-      <section className="mb-5">
-        <Panel title={t("dash.doctorCompliance")} hint={t("dash.doctorComplianceHint")}>
-          {ranked.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t("reports.noData")}</p>
-          ) : (
-            <BarList
-              max={100}
-              rows={ranked.map(({ row, pct: share }) => ({
-                key: row.doctor_id,
-                label: row.doctor_name,
-                value: share,
-                display: `${share}% · ${row.completed}/${row.scheduled}`,
-                tip: `${row.doctor_name} (${row.specialty}): ${share}% · ${row.completed}/${row.scheduled}`,
-              }))}
-            />
-          )}
-        </Panel>
-      </section>
+          <section className="mb-5">
+            <Panel title={t("dash.doctorCompliance")} hint={t("dash.doctorComplianceHint")}>
+              {ranked.length === 0 ? (
+                <p className="text-muted-foreground text-sm">{t("reports.noData")}</p>
+              ) : (
+                <BarList
+                  max={100}
+                  rows={ranked.map(({ row, pct: share }) => ({
+                    key: row.doctor_id,
+                    label: row.doctor_name,
+                    value: share,
+                    display: `${share}% · ${row.completed}/${row.scheduled}`,
+                    tip: `${row.doctor_name} (${row.specialty}): ${share}% · ${row.completed}/${row.scheduled}`,
+                  }))}
+                />
+              )}
+            </Panel>
+          </section>
+        </>
+      )}
     </>
   );
 }
@@ -505,18 +565,23 @@ function Figures({
 function Panel({
   title,
   hint,
+  action,
   className,
   children,
 }: {
   title: string;
   hint?: string;
+  action?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <Card className={cn("min-w-0 py-0", className)}>
-      <CardContent className="px-5 py-4">
-        <h2 className="text-sm font-semibold">{title}</h2>
+      <CardContent className="px-5 py-5 sm:px-6">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-semibold tracking-tight">{title}</h2>
+          {action}
+        </div>
         {hint ? <p className="text-muted-foreground mt-0.5 text-xs">{hint}</p> : null}
         <div className="mt-4">{children}</div>
       </CardContent>

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const BOX =
-  "border-input aria-invalid:border-destructive dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none focus-visible:ring-[3px] disabled:opacity-50 md:text-sm";
+  "border-input aria-invalid:border-destructive dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 w-full min-w-0 rounded-md border bg-card px-3 text-base shadow-xs outline-none focus-visible:ring-[3px] disabled:opacity-50 md:text-sm";
 
 interface Labelled {
   label: string;
@@ -41,11 +41,18 @@ function Wrap({ id, label, hint, error, className, children }: Labelled & { id: 
   );
 }
 
-export function TextField({ label, hint, error, className, ...props }: Labelled & Omit<ComponentProps<"input">, "className">) {
+export function TextField({
+  label,
+  hint,
+  error,
+  className,
+  inputClassName,
+  ...props
+}: Labelled & { inputClassName?: string } & Omit<ComponentProps<"input">, "className">) {
   const id = useId();
   return (
     <Wrap id={id} label={label} hint={hint} error={error} className={className}>
-      <Input id={id} {...about(id, hint, error)} {...props} />
+      <Input id={id} {...about(id, hint, error)} {...props} className={inputClassName} />
     </Wrap>
   );
 }
@@ -74,7 +81,7 @@ export function SelectField({
         id={id}
         {...about(id, hint, error)}
         {...props}
-        className={cn(BOX, "[&>option]:bg-popover [&>option]:text-popover-foreground h-9")}
+        className={cn(BOX, "[&>option]:bg-popover [&>option]:text-popover-foreground h-10")}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

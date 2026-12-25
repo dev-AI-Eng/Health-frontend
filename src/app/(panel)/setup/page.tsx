@@ -39,7 +39,7 @@ export default async function SetupPage() {
   const { steps, imports } = result.data;
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <PageHeading title={t("setup.title")} subtitle={t("setup.subtitle")} />
       <Card className="mb-8 py-2">
         <CardContent>

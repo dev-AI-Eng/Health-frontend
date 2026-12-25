@@ -17,11 +17,11 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
-import { AlertTriangle, Check, Send, ShieldCheck, ShieldX, User, UserX } from "lucide-react";
+import { AlertTriangle, Check, MessagesSquare, Send, ShieldCheck, ShieldX, User, UserX } from "lucide-react";
 import { cn } from "cn";
 
 import { SelectField } from "@/components/fields";
-import { StatusBadge } from "@/components/page";
+import { Empty, StatusBadge } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -76,6 +76,7 @@ export interface ChatLabels {
   flowHint: string;
   noPatient: string;
   resolved: string;
+  waiting: string;
 }
 
 /** Messages a reviewer is likely to want to try, in the Spanish a patient writes. */
@@ -269,7 +270,11 @@ export function ConversationSimulator({
       </Card>
 
       <div className="min-w-0">
-        {outcome === null ? null : "error" in outcome ? (
+        {outcome === null ? (
+          <Card className="border-dashed py-0 shadow-none">
+            <Empty icon={<MessagesSquare className="size-5" />}>{labels.waiting}</Empty>
+          </Card>
+        ) : "error" in outcome ? (
           <Card>
             <CardContent className="flex items-start gap-2 py-5 text-sm">
               <AlertTriangle className="text-destructive mt-0.5 size-4 shrink-0" />

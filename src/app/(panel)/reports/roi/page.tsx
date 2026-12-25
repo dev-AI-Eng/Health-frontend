@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, Info } from "lucide-react";
 
 import { ApiFailure, PageHeading } from "@/components/page";
+import { TextField } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getRoi, type Roi } from "@/lib/api-import";
@@ -58,7 +59,6 @@ export default async function RoiPage({ searchParams }: { searchParams: Promise<
     maximumFractionDigits: 0,
   });
   const number = new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 1 });
-  const field = "border-input bg-background h-9 rounded-md border px-3 text-sm";
 
   const rows: { key: string; text: string }[] = roi
     ? [
@@ -83,29 +83,14 @@ export default async function RoiPage({ searchParams }: { searchParams: Promise<
       </Button>
       <PageHeading title={t("roi.title")} subtitle={t("roi.subtitle")} />
 
-      <form method="get" className="mb-6 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <form method="get" className="bg-card mb-6 grid items-end rounded-xl border p-4 shadow-sm gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {range.specialty ? <input type="hidden" name="specialty" value={range.specialty} /> : null}
-        <label className="grid gap-1 text-xs font-medium">
-          {t("range.from")}
-          <input type="date" name="from" defaultValue={range.start_date} className={field} required />
-        </label>
-        <label className="grid gap-1 text-xs font-medium">
-          {t("range.to")}
-          <input type="date" name="to" defaultValue={range.end_date} className={field} required />
-        </label>
-        <label className="grid gap-1 text-xs font-medium">
-          {t("roi.price")}
-          <input type="number" name="price" min={0} step="any" defaultValue={query.price} className={field} required />
-        </label>
-        <label className="grid gap-1 text-xs font-medium">
-          {t("roi.monthlyCost")}
-          <input type="number" name="cost" min={0} step="any" defaultValue={query.cost} className={field} required />
-        </label>
-        <label className="grid gap-1 text-xs font-medium">
-          {t("roi.baseline")}
-          <input type="number" name="baseline" min={0} max={100} step="any" defaultValue={query.baseline} className={field} />
-        </label>
-        <Button type="submit" size="sm" className="h-9">
+        <TextField label={t("range.from")} type="date" name="from" defaultValue={range.start_date} required />
+        <TextField label={t("range.to")} type="date" name="to" defaultValue={range.end_date} required />
+        <TextField label={t("roi.price")} type="number" name="price" min={0} step="any" defaultValue={query.price} required />
+        <TextField label={t("roi.monthlyCost")} type="number" name="cost" min={0} step="any" defaultValue={query.cost} required />
+        <TextField label={t("roi.baseline")} type="number" name="baseline" min={0} max={100} step="any" defaultValue={query.baseline} />
+        <Button type="submit">
           {t("roi.calculate")}
         </Button>
       </form>
@@ -123,7 +108,7 @@ export default async function RoiPage({ searchParams }: { searchParams: Promise<
               <p className="mt-1 text-3xl font-semibold tabular-nums">
                 {roi.roi_pct === null ? t("roi.notComputable") : `${number.format(roi.roi_pct)}%`}
               </p>
-              <p className="text-muted-foreground mt-1.5 font-mono text-[0.65rem]">
+              <p className="text-muted-foreground mt-1.5 text-[0.7rem]">
                 {roi.formulas.roi_pct}
               </p>
             </CardContent>
@@ -141,7 +126,7 @@ export default async function RoiPage({ searchParams }: { searchParams: Promise<
                   <p className="text-muted-foreground text-xs">{t(`roi.${row.key}` as CopyKey)}</p>
                   <p className="mt-1 text-xl font-semibold tabular-nums">{row.text}</p>
                   {roi.formulas[row.key] ? (
-                    <p className="text-muted-foreground mt-1.5 font-mono text-[0.65rem] leading-tight">
+                    <p className="text-muted-foreground mt-1.5 text-[0.7rem] leading-tight">
                       {roi.formulas[row.key]}
                     </p>
                   ) : null}

@@ -63,7 +63,7 @@ export default async function TransformLogPage({
   ];
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="max-w-6xl">
       <Link
         href={`/import/${sessionId}`}
         className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1.5 text-sm transition-colors"

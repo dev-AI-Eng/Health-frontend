@@ -19,7 +19,7 @@ export default async function ImportPage() {
   const result = await load("import", (clinic) => listMappingProfiles(clinic.id));
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-3xl">
       <PageHeading title={t("import.title")} subtitle={t("import.subtitle")} />
 
       <ImportUpload

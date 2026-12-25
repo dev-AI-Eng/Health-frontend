@@ -9,6 +9,7 @@ import { Loader2, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { TextField } from "@/components/fields";
+import { FilterPanel } from "@/components/filter-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -134,6 +135,8 @@ export function PatientFilter({
   query,
   patient,
   param = "patient",
+  active,
+  children,
 }: {
   locale: Locale;
   path: string;
@@ -141,6 +144,10 @@ export function PatientFilter({
   query: Record<string, string | undefined>;
   patient: ChosenPatient | null;
   param?: string;
+  /** How many of the page's own filters are on. */
+  active?: number;
+  /** The page's own filters, which sit with the search. */
+  children?: ReactNode;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -149,15 +156,24 @@ export function PatientFilter({
     for (const [key, value] of Object.entries({ ...query, [param]: id })) if (value) params.set(key, value);
     return `${path}?${params}`;
   };
-  if (!patient) return <PatientSearch locale={locale} onPick={(found) => router.push(href(found.id))} />;
   return (
-    <div className="mb-6">
-      <PatientChosen patient={patient}>
-        <Link href={href()} className="text-primary text-sm hover:underline">
-          {t("patients.search.everyone")}
-        </Link>
-      </PatientChosen>
-    </div>
+    <>
+      {patient ? (
+        <div className="mb-5">
+          <PatientChosen patient={patient}>
+            <Link href={href()} className="text-primary text-sm hover:underline">
+              {t("patients.search.everyone")}
+            </Link>
+          </PatientChosen>
+        </div>
+      ) : null}
+      {!patient || children ? (
+        <FilterPanel label={t(patient ? "common.filters" : "common.searchFilters")} active={active}>
+          {patient ? null : <PatientSearch locale={locale} onPick={(found) => router.push(href(found.id))} />}
+          {children}
+        </FilterPanel>
+      ) : null}
+    </>
   );
 }
 
@@ -183,7 +199,7 @@ export function PatientTable({
   }
   return (
     <Card className="overflow-hidden py-0">
-      <Table>
+      <Table stack>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>{t("patients.col.patient")}</TableHead>
@@ -215,11 +231,11 @@ export function PatientTable({
                   </Badge>
                 ) : null}
               </TableCell>
-              <TableCell className="text-muted-foreground font-mono text-xs">
+              <TableCell label={t("patients.col.document")} className="text-muted-foreground font-mono text-xs">
                 {patient.document_type} {patient.document_number_masked}
               </TableCell>
-              <TableCell className="text-muted-foreground text-right tabular-nums">{patient.age ?? "—"}</TableCell>
-              <TableCell className="text-muted-foreground font-mono text-xs">{patient.phone_masked ?? "—"}</TableCell>
+              <TableCell label={t("patients.col.age")} className="text-muted-foreground text-right tabular-nums">{patient.age ?? "—"}</TableCell>
+              <TableCell label={t("patients.col.mobile")} className="text-muted-foreground font-mono text-xs">{patient.phone_masked ?? "—"}</TableCell>
               {onPick ? (
                 <TableCell className="text-right">
                   <Button
@@ -233,9 +249,9 @@ export function PatientTable({
                 </TableCell>
               ) : (
                 <>
-                  <TableCell className="text-muted-foreground max-w-[14rem] truncate">{patient.email_masked ?? "—"}</TableCell>
-                  <TableCell className="text-muted-foreground">{patient.eps ?? "—"}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("patients.col.email")} className="text-muted-foreground max-w-[14rem] truncate">{patient.email_masked ?? "—"}</TableCell>
+                  <TableCell label={t("patients.col.eps")} className="text-muted-foreground">{patient.eps ?? "—"}</TableCell>
+                  <TableCell label={t("patients.col.secondary")}>
                     {patient.secondary_contact_name ?? "—"}{" "}
                     <span className="text-muted-foreground font-mono text-xs">{patient.secondary_contact_phone_masked ?? ""}</span>
                   </TableCell>

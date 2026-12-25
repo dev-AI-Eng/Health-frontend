@@ -18,6 +18,10 @@ export const stamp = (locale: Locale) =>
     day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true, timeZone,
   });
 
+/** Today, in full, for the top of the panel: "viernes, 25 de diciembre de 2026". */
+export const longDate = (locale: Locale): string =>
+  new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "full", timeZone }).format(new Date());
+
 export const clock = (locale: Locale) =>
   new Intl.DateTimeFormat(intlLocale(locale), { hour: "numeric", minute: "2-digit", hour12: true, timeZone });
 

@@ -5,7 +5,6 @@
  * shipped to the browser.
  */
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { AlertTriangle, EyeOff, Inbox, Lock } from "lucide-react";
 import { cn } from "cn";
@@ -25,11 +24,11 @@ export function PageHeading({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-[1.75rem] sm:leading-9">{title}</h1>
         {subtitle ? (
-          <p className="text-muted-foreground mt-1 text-sm">{subtitle}</p>
+          <p className="text-muted-foreground mt-1.5 max-w-3xl text-sm text-pretty">{subtitle}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
@@ -48,32 +47,23 @@ export function Stat({
   value,
   icon,
   tone,
-  href,
 }: {
   label: string;
   value: ReactNode;
   icon?: ReactNode;
   /** Highlights a figure that means somebody has to do something. */
   tone?: "default" | "attention";
-  /**
-   * Where the figure's own screen is. When given, the whole card is the link:
-   * a receptionist looking at "Médicos 8" expects to click it and see the
-   * eight, and a small arrow she has to aim at is a worse target than the
-   * card. Left off for a count with no screen of its own, so nothing on the
-   * overview looks clickable and then goes nowhere.
-   */
-  href?: string;
 }) {
-  const card = (
+  return (
     <Card
       className={cn(
+        "h-full py-4",
         tone === "attention" && "border-amber-200 dark:border-amber-900/60",
-        href && "group-hover:border-primary/40 transition-colors",
       )}
     >
-      <CardContent className="flex items-start justify-between gap-3 py-1">
+      <CardContent className="flex items-start justify-between gap-3 px-4 sm:px-5">
         <div className="min-w-0">
-          <p className="text-muted-foreground truncate text-xs font-medium tracking-wide uppercase">
+          <p className="text-muted-foreground text-xs font-medium">
             {label}
           </p>
           <p className="mt-1.5 text-2xl font-semibold tabular-nums">{value}</p>
@@ -81,7 +71,7 @@ export function Stat({
         {icon ? (
           <span
             className={cn(
-              "grid size-9 shrink-0 place-items-center rounded-lg",
+              "grid size-9 shrink-0 place-items-center rounded-lg max-sm:hidden",
               tone === "attention"
                 ? "status-held ring-1 ring-inset"
                 : "bg-accent text-accent-foreground",
@@ -94,15 +84,6 @@ export function Stat({
     </Card>
   );
 
-  if (!href) return card;
-  return (
-    <Link
-      href={href}
-      className="group focus-visible:ring-ring/50 block rounded-xl outline-none focus-visible:ring-[3px]"
-    >
-      {card}
-    </Link>
-  );
 }
 
 /** What a page shows when the API could not answer. */
@@ -138,7 +119,7 @@ export function ApiFailure({
 export function Empty({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-      <span className="bg-muted text-muted-foreground grid size-11 place-items-center rounded-full">
+      <span className="bg-accent text-accent-foreground grid size-12 place-items-center rounded-xl">
         {icon ?? <Inbox className="size-5" />}
       </span>
       <p className="text-muted-foreground max-w-sm text-sm">{children}</p>

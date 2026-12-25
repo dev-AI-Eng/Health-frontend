@@ -84,6 +84,7 @@ export const ADMIN_COPY = {
   "setup.done": ["Listo", "Done"],
   "setup.missing": ["Falta", "Missing"],
   "setup.go": ["Resolver", "Go"],
+  "setup.pendingStep": ["paso por completar en la puesta en marcha", "setup step to complete"],
   "setup.pendingSteps": ["pasos por completar en la puesta en marcha", "setup steps to complete"],
   "setup.phone": ["Teléfono", "Phone"],
   "setup.addresses": ["Direcciones", "Addresses"],

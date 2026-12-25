@@ -16,7 +16,7 @@ export default async function AccountPage() {
   const fresh = { type: "password", required: true, minLength: 12, maxLength: 128, autoComplete: "new-password" };
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="max-w-xl">
       <PageHeading title={t("account.title")} subtitle={`${user.full_name} · ${user.email} · ${t(`role.${user.role}`)}`} />
       <Card>
         <CardHeader>

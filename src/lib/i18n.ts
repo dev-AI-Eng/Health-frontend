@@ -206,12 +206,6 @@ export const COPY = {
   // -------------------------------------------------------------- the queue
   "pending.title": ["Pendientes", "Pending"],
   "pending.empty": ["No hay pendientes.", "Nothing pending."],
-  "pending.countOne": ["cosa por atender", "item to deal with"],
-  "pending.countMany": ["cosas por atender", "items to deal with"],
-  "pending.explainerShort": [
-    "El sistema no las resuelve solo: una persona decide.",
-    "The system does not decide these on its own: a person does.",
-  ],
   "pending.explainer": [
     "Aquí llega todo lo que el sistema no debe resolver solo: una cita que no se pudo ofrecer, o una asistencia que nadie registró. Nada se borra de esta lista — se marca como resuelto y queda el registro.",
     "Everything the system must not decide on its own lands here: an appointment that could not be offered, or an attendance nobody recorded. Nothing is deleted from this list — it is marked resolved and the record stays.",
@@ -422,8 +416,8 @@ export const COPY = {
   "nav.handsets": ["Teléfonos compartidos", "Shared phones"],
   "handsets.title": ["Teléfonos compartidos", "Shared phones"],
   "handsets.subtitle": [
-    "Números con más de un paciente. Un recordatorio enviado aquí lo lee quien contesta, así que M4 debe consultar esta lista antes de enviar.",
-    "Numbers with more than one patient on them. A reminder sent here is read by whoever answers, so M4 has to consult this list before sending.",
+    "Números con más de un paciente. Un recordatorio enviado aquí lo lee quien contesta, así que conviene saber de quiénes es.",
+    "Numbers with more than one patient on them. A reminder sent here is read by whoever answers, so it helps to know whose it is.",
   ],
   "handsets.none": [
     "Ningún teléfono está compartido entre pacientes.",
@@ -501,8 +495,8 @@ export const COPY = {
   "nav.conversation": ["Conversación", "Conversation"],
   "chat.title": ["Simulador de conversación", "Conversation simulator"],
   "chat.subtitle": [
-    "Escriba lo que enviaría un paciente. El mensaje pasa por el grafo real: identificación, consentimiento, intención, herramientas y la compuerta de seguridad.",
-    "Type what a patient would send. The message runs through the real graph: identification, consent, intent, tools and the safety gate.",
+    "Escriba lo que enviaría un paciente. La respuesta pasa por los mismos controles que en WhatsApp: identificación, autorización, intención y la compuerta de seguridad.",
+    "Type what a patient would send. The reply goes through the same checks as on WhatsApp: identification, consent, intent and the safety gate.",
   ],
   "chat.who": ["Paciente y cita", "Patient and appointment"],
   "chat.whoHint": [
@@ -630,8 +624,8 @@ export const COPY = {
   "reports.notRecorded": ["Sin registrar", "Not recorded"],
   "followUp.title": ["Seguimiento de citas", "Appointment follow-up"],
   "followUp.subtitle": [
-    "Quién confirmó, quién canceló y quién no ha respondido. La tercera columna es la lista de llamadas.",
-    "Who confirmed, who cancelled, and who has not answered. The third column is the call list.",
+    "Quién confirmó, quién canceló y quién no ha respondido.",
+    "Who confirmed, who cancelled, and who has not answered.",
   ],
   "followUp.response": ["Respuesta", "Response"],
   "followUp.confirmed": ["Confirmó", "Confirmed"],

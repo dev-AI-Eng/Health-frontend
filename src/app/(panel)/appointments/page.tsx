@@ -78,43 +78,49 @@ export default async function AppointmentsPage({
         }
       />
 
-      <PatientFilter locale={locale} path="/appointments" query={filters} patient={patient} />
-      <form method="get" className="mb-5 grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
-        {query.patient ? <input type="hidden" name="patient" value={query.patient} /> : null}
-        <TextField label={t("common.from")} name="from" type="date" defaultValue={from} />
-        <TextField label={t("common.to")} name="to" type="date" defaultValue={query.to} />
-        <SelectField
-          label={t("appointments.col.doctor")}
-          name="doctor"
-          defaultValue={query.doctor}
-          options={[any, ...doctors.map((doctor) => ({ value: doctor.id, label: doctor.full_name }))]}
-        />
-        <SelectField
-          label={t("appointments.col.status")}
-          name="status"
-          defaultValue={query.status}
-          options={[any, ...STATUSES.map((status) => ({ value: status, label: t(`status.${status}` as CopyKey) }))]}
-        />
-        <Button type="submit" variant="outline">
-          {t("common.apply")}
-        </Button>
-        <Button asChild variant="ghost">
-          <Link href="/appointments">{t("common.clear")}</Link>
-        </Button>
-      </form>
+      <PatientFilter
+        locale={locale}
+        path="/appointments"
+        query={filters}
+        patient={patient}
+        active={[query.from, query.to, query.doctor, query.status].filter(Boolean).length}
+      >
+        <form method="get" className="grid grid-cols-2 items-end gap-3 border-t pt-4 md:flex md:flex-wrap">
+          {query.patient ? <input type="hidden" name="patient" value={query.patient} /> : null}
+          <TextField label={t("common.from")} name="from" type="date" defaultValue={from} />
+          <TextField label={t("common.to")} name="to" type="date" defaultValue={query.to} />
+          <SelectField
+            label={t("appointments.col.doctor")}
+            name="doctor"
+            defaultValue={query.doctor}
+            options={[any, ...doctors.map((doctor) => ({ value: doctor.id, label: doctor.full_name }))]}
+          />
+          <SelectField
+            label={t("appointments.col.status")}
+            name="status"
+            defaultValue={query.status}
+            options={[any, ...STATUSES.map((status) => ({ value: status, label: t(`status.${status}` as CopyKey) }))]}
+          />
+          <Button type="submit" variant="outline">
+            {t("common.apply")}
+          </Button>
+          <Button asChild variant="ghost">
+            <Link href="/appointments">{t("common.clear")}</Link>
+          </Button>
+        </form>
+      </PatientFilter>
 
       <Card className="overflow-hidden py-0">
         {appointments.items.length === 0 ? (
           <Empty icon={<CalendarDays className="size-5" />}>{t("appointments.noneMatch")}</Empty>
         ) : (
-          <Table>
+          <Table stack>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{t("appointments.col.when")}</TableHead>
                 <TableHead>{t("appointments.col.patient")}</TableHead>
                 <TableHead>{t("appointments.col.doctor")}</TableHead>
                 <TableHead>{t("appointments.col.status")}</TableHead>
-                <TableHead>{t("appointments.col.change")}</TableHead>
                 <TableHead className="text-right">{t("appointments.col.actions")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -146,16 +152,12 @@ export default async function AppointmentsPage({
                         {t("appointments.expires")} {when.format(new Date(appointment.expires_at))}
                       </div>
                     ) : null}
-                  </TableCell>
-                  <TableCell className="min-w-44 text-xs whitespace-normal">
-                    {appointment.last_change ? (
-                      <>
-                        <div>{inWords(appointment.last_change, t)}</div>
-                        <div className="text-muted-foreground">{when.format(new Date(appointment.last_change.at))}</div>
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">{t("appointments.imported")}</span>
-                    )}
+                    {/* The last thing that happened to it. An imported one has no history yet. */}
+                    <div className="text-muted-foreground mt-1 max-w-56 text-xs whitespace-normal">
+                      {appointment.last_change
+                        ? `${inWords(appointment.last_change, t)} · ${when.format(new Date(appointment.last_change.at))}`
+                        : t("appointments.imported")}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <AppointmentActions appointment={appointment} doctors={doctors} locations={locations} locale={locale} />

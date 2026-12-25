@@ -136,7 +136,7 @@ export default async function ReportDetailPage({
           <Empty icon={<ListX className="size-5" />}>{t("detail.none")}</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
+            <Table stack>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>{t("appointments.col.when")}</TableHead>
@@ -168,18 +168,18 @@ export default async function ReportDetailPage({
                         <span className="text-muted-foreground text-xs">{t("detail.deleted")}</span>
                       )}
                     </TableCell>
-                    <TableCell className="font-mono text-xs whitespace-nowrap">
+                    <TableCell label={t("patients.col.document")} className="font-mono text-xs whitespace-nowrap">
                       {row.document_type ? `${row.document_type} ${row.document_number_masked}` : "—"}
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
+                    <TableCell label={t("detail.col.contact")} className="font-mono text-xs">
                       <div>{row.phone_masked ?? "—"}</div>
                       <div className="text-muted-foreground">{row.email_masked ?? ""}</div>
                     </TableCell>
-                    <TableCell>{row.doctor_name}</TableCell>
-                    <TableCell>
+                    <TableCell label={t("appointments.col.doctor")}>{row.doctor_name}</TableCell>
+                    <TableCell label={t("appointments.col.status")}>
                       <StatusBadge status={row.status} locale={locale} />
                     </TableCell>
-                    <TableCell className="text-xs whitespace-nowrap">
+                    <TableCell label={t("detail.col.event")} className="text-xs whitespace-nowrap">
                       {row.event ? t(FIGURE_LABEL[row.event as Figure] ?? "detail.col.event") : "—"}
                       {row.occurred_at ? (
                         <div className="text-muted-foreground tabular-nums">
@@ -187,12 +187,12 @@ export default async function ReportDetailPage({
                         </div>
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-xs">
+                    <TableCell label={t("detail.col.by")} className="text-xs">
                       {[row.cancelled_by ? sides[row.cancelled_by] ?? row.cancelled_by : row.actor, row.channel]
                         .filter(Boolean)
                         .join(" · ") || "—"}
                     </TableCell>
-                    <TableCell className="text-xs">{row.reason ?? "—"}</TableCell>
+                    <TableCell label={t("detail.col.reason")} className="text-xs">{row.reason ?? "—"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

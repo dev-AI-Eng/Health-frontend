@@ -18,7 +18,6 @@ import { useEffect, useState, useTransition } from "react";
 import {
   CalendarDays,
   CalendarX2,
-  CircleUser,
   FileDown,
   ListChecks,
   Settings,
@@ -27,6 +26,7 @@ import {
   Inbox,
   LayoutDashboard,
   Loader2,
+  LogOut,
   Menu,
   Moon,
   BarChart3,
@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
+import { Logo } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -92,11 +93,11 @@ function NavLinks({
   const pathname = usePathname();
 
   return (
-    <nav className="grid gap-1">
+    <nav className="grid gap-0.5">
       {groups.map((group) => (
-        <div key={group.heading ?? ""} className="grid gap-1">
+        <div key={group.heading ?? ""} className="grid gap-0.5">
           {group.heading ? (
-            <p className="text-muted-foreground mt-4 mb-1 px-3 text-xs font-medium">{group.heading}</p>
+            <p className="text-sidebar-foreground/70 mt-6 mb-1.5 px-3 text-xs font-medium">{group.heading}</p>
           ) : null}
           {group.items.map((item) => {
             const Icon = ICONS[item.icon];
@@ -111,18 +112,18 @@ function NavLinks({
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  "group focus-visible:outline-sidebar-ring relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground before:bg-sidebar-primary before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full"
+                    : "text-sidebar-foreground/80 hover:bg-white/5 hover:text-sidebar-accent-foreground",
                 )}
               >
-                <Icon className="size-4 shrink-0" aria-hidden />
+                <Icon className={cn("size-4 shrink-0", active ? "text-sidebar-primary" : "opacity-80")} aria-hidden />
                 <span className="flex-1 truncate">{item.label}</span>
                 {count > 0 ? (
                   <Badge
                     variant="secondary"
-                    className="status-held h-5 min-w-5 justify-center px-1.5 text-[11px] ring-1 ring-inset"
+                    className="h-5 min-w-5 justify-center bg-amber-300 px-1.5 text-[11px] font-semibold text-amber-950"
                   >
                     {count > 99 ? "99+" : count}
                   </Badge>
@@ -133,19 +134,6 @@ function NavLinks({
         </div>
       ))}
     </nav>
-  );
-}
-
-function Wordmark() {
-  return (
-    <Link href="/overview" className="flex items-center gap-2.5">
-      <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-lg text-sm font-semibold">
-        S
-      </span>
-      <span className="truncate text-[15px] font-semibold tracking-tight">
-        SOTA
-      </span>
-    </Link>
   );
 }
 
@@ -237,16 +225,21 @@ function useIdleSignOut(signOut: (idle?: boolean) => Promise<void>) {
 /** Whose session this is, and the way out. */
 function SessionMenu({ user, signOut, label }: { user: ShellUser; signOut: () => Promise<void>; label: string }) {
   const [pending, start] = useTransition();
+  const initials = user.name.split(/\s+/).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join("");
   return (
-    <div className="flex items-center gap-1">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href="/account" title={`${user.name} · ${user.role}`}>
-          <CircleUser className="size-4" aria-hidden />
-          <span className="sr-only max-w-40 truncate sm:not-sr-only">{user.name}</span>
-        </Link>
-      </Button>
-      <Button variant="ghost" size="sm" disabled={pending} onClick={() => start(() => signOut())}>
-        {pending ? <Loader2 className="size-3.5 animate-spin" /> : label}
+    <div className="flex items-center gap-1 sm:gap-2">
+      <Link href="/account" className="hover:bg-accent flex min-h-10 items-center gap-2.5 rounded-lg px-1.5 transition-colors sm:pr-3">
+        <span className="bg-brand grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-white" aria-hidden>
+          {initials}
+        </span>
+        <span className="sr-only max-w-48 text-left leading-tight sm:not-sr-only">
+          <span className="block truncate text-sm font-medium">{user.name}</span>
+          <span className="text-muted-foreground block text-xs">{user.role}</span>
+        </span>
+      </Link>
+      <Button variant="ghost" size="sm" className="h-10" disabled={pending} onClick={() => start(() => signOut())}>
+        {pending ? <Loader2 className="animate-spin" aria-hidden /> : <LogOut className="max-sm:hidden" aria-hidden />}
+        {label}
       </Button>
     </div>
   );
@@ -276,7 +269,7 @@ export function Shell({
   clinicName: string;
   pendingCount: number;
   nav: readonly NavGroup[];
-  labels: { clinic: string; signOut: string; menu: string };
+  labels: { clinic: string; signOut: string; menu: string; today: string };
   /** A Server Action, which React can pass across the boundary. */
   signOut: (idle?: boolean) => Promise<void>;
 }) {
@@ -286,22 +279,21 @@ export function Shell({
   return (
     <div className="flex min-h-svh">
       {/* The sidebar, fixed on a desktop. */}
-      <aside className="bg-sidebar border-sidebar-border sticky top-0 hidden h-svh w-64 shrink-0 flex-col overflow-y-auto border-r lg:flex">
-        <div className="flex h-16 items-center px-5">
-          <Wordmark />
-        </div>
+      <aside className="bg-sidebar text-sidebar-foreground sticky top-0 hidden h-svh w-64 shrink-0 flex-col overflow-y-auto [scrollbar-color:rgb(255_255_255/0.25)_transparent] [scrollbar-width:thin] lg:flex">
+        <Link href="/overview" className="mx-3 mt-4 mb-3 w-fit rounded-lg px-2 py-1.5">
+          <Logo />
+        </Link>
         <div className="flex-1 px-3 py-2">
           <NavLinks groups={nav} pending={pendingCount} />
         </div>
-        <div className="px-5 py-4">
-          <Separator className="mb-4" />
-          <p className="text-muted-foreground text-xs">{labels.clinic}</p>
-          <p className="truncate text-sm font-medium">{clinicName}</p>
+        <div className="border-sidebar-border mx-3 mt-3 mb-4 border-t px-3 pt-4">
+          <p className="text-sidebar-foreground/70 text-xs">{labels.clinic}</p>
+          <p className="mt-0.5 truncate text-sm font-medium">{clinicName}</p>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-background/80 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 backdrop-blur sm:px-6">
+        <header className="bg-card/95 supports-[backdrop-filter]:bg-card/85 sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 backdrop-blur sm:px-6">
           {/* Below lg the sidebar becomes a sheet. */}
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
@@ -309,10 +301,10 @@ export function Shell({
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 overflow-y-auto p-0">
+            <SheetContent side="left" className="bg-sidebar text-sidebar-foreground w-72 overflow-y-auto border-0 p-0 pb-6">
               <SheetTitle className="sr-only">SOTA</SheetTitle>
               <div className="flex h-16 items-center px-5">
-                <Wordmark />
+                <Logo />
               </div>
               <div className="px-3">
                 <NavLinks groups={nav} pending={pendingCount} onNavigate={() => setOpen(false)} />
@@ -320,9 +312,10 @@ export function Shell({
             </SheetContent>
           </Sheet>
 
-          <div className="min-w-0 flex-1 lg:hidden">
-            <Wordmark />
-          </div>
+          <Link href="/overview" className="min-w-0 rounded-md lg:hidden" aria-label="SOTA">
+            <Logo className="max-[26rem]:[&>span]:hidden" />
+          </Link>
+          <p className="text-muted-foreground hidden text-sm first-letter:uppercase lg:block">{labels.today}</p>
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <SessionMenu user={user} signOut={signOut} label={labels.signOut} />
@@ -332,7 +325,7 @@ export function Shell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        <main className="mx-auto w-full max-w-[88rem] flex-1 px-4 py-6 sm:px-8 sm:py-8">
           {children}
         </main>
       </div>

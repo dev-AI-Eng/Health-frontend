@@ -26,6 +26,7 @@ import {
 } from "@/lib/api-import";
 import { type CopyKey, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
+import { plainDate } from "@/lib/when";
 import { currentLocale } from "@/lib/locale";
 import { exportHref, type RangeQuery, resolveRange, withRange } from "@/lib/report-range";
 
@@ -173,7 +174,7 @@ export default async function ReportsPage({
               <p className="text-muted-foreground text-xs">{t("reports.scheduled")}</p>
               <p className="text-5xl font-semibold tracking-tight">{summary.funnel.scheduled}</p>
               <p className="text-muted-foreground mt-1 text-xs">
-                {range.start_date} → {range.end_date}
+                {plainDate(locale, range.start_date)} – {plainDate(locale, range.end_date)}
               </p>
             </Link>
             <BarList

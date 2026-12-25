@@ -1,4 +1,3 @@
-import { Info } from "lucide-react";
 
 import { ConversationSimulator } from "@/components/conversation";
 import { ApiFailure, PageHeading } from "@/components/page";
@@ -101,13 +100,9 @@ export default async function ConversationPage() {
           flowHint: t("chat.flowHint"),
           noPatient: t("chat.noPatient"),
           resolved: t("chat.resolved"),
+          waiting: t("chat.waiting"),
         }}
       />
-
-      <p className="text-muted-foreground mt-6 flex items-start gap-2 text-sm">
-        <Info className="mt-0.5 size-3.5 shrink-0" />
-        {t("chat.subtitle")}
-      </p>
     </>
   );
 }

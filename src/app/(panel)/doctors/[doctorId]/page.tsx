@@ -14,7 +14,7 @@ import { getCalendar } from "@/lib/api-panel";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
-import { dayPart } from "@/lib/when";
+import { dayPart, plainDate } from "@/lib/when";
 
 /** Rendered per request: the schedule and the diary both change under it. */
 export const dynamic = "force-dynamic";
@@ -52,7 +52,7 @@ export default async function DoctorPage({
   const { from, to } = range();
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="max-w-5xl">
       <Link
         href="/doctors"
         className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1.5 text-sm transition-colors"
@@ -77,14 +77,14 @@ export default async function DoctorPage({
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
         <Stat
           label={t("doctor.upcoming")}
           value={doctor.upcoming_active_appointments}
           icon={<CalendarCheck className="size-4" />}
         />
         <Stat
-          label={t("doctor.schedule")}
+          label={t("doctor.blocks")}
           value={doctor.availability_rules.length}
           icon={<CalendarPlus className="size-4" />}
         />
@@ -124,7 +124,7 @@ export default async function DoctorPage({
                     {rule.start_time.slice(0, 5)} – {rule.end_time.slice(0, 5)}
                     {rule.valid_until ? (
                       <span className="ml-2 text-xs">
-                        ({t("slots.to").toLowerCase()} {rule.valid_until})
+                        ({t("slots.to").toLowerCase()} {plainDate(locale, rule.valid_until)})
                       </span>
                     ) : null}
                   </span>

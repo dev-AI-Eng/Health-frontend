@@ -252,42 +252,44 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         query={{ ...filters, patient_id: undefined }}
         patient={patient}
         param="patient_id"
-      />
-      <form method="get" className="mb-5 grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
-        <TextField label={t("common.from")} name="date_from" type="date" defaultValue={filters.date_from} />
-        <TextField label={t("common.to")} name="date_to" type="date" defaultValue={filters.date_to} />
-        <SelectField
-          label={t("audit.col.action")}
-          name="action"
-          defaultValue={filters.action}
-          options={[any, ...ACTIONS.map((action) => ({ value: action, label: word(t, "audit.action", action) }))]}
-        />
-        <SelectField
-          label={t("audit.actorKind")}
-          name="actor_kind"
-          defaultValue={filters.actor_kind}
-          options={[any, ...KINDS.map((kind) => ({ value: kind, label: word(t, "audit.kind", kind) }))]}
-        />
-        <SelectField
-          label={t("audit.person")}
-          name="user_id"
-          defaultValue={filters.user_id}
-          options={[any, ...users.map((user) => ({ value: user.id, label: user.full_name }))]}
-        />
-        {filters.patient_id ? <input type="hidden" name="patient_id" value={filters.patient_id} /> : null}
-        <Button type="submit" variant="outline">
-          {t("common.apply")}
-        </Button>
-        <Button asChild variant="ghost">
-          <Link href="/audit">{t("common.clear")}</Link>
-        </Button>
-      </form>
+        active={Object.entries(filters).filter(([name, value]) => name !== "patient_id" && value).length}
+      >
+        <form method="get" className="grid grid-cols-2 items-end gap-3 border-t pt-4 md:flex md:flex-wrap">
+          <TextField label={t("common.from")} name="date_from" type="date" defaultValue={filters.date_from} />
+          <TextField label={t("common.to")} name="date_to" type="date" defaultValue={filters.date_to} />
+          <SelectField
+            label={t("audit.col.action")}
+            name="action"
+            defaultValue={filters.action}
+            options={[any, ...ACTIONS.map((action) => ({ value: action, label: word(t, "audit.action", action) }))]}
+          />
+          <SelectField
+            label={t("audit.actorKind")}
+            name="actor_kind"
+            defaultValue={filters.actor_kind}
+            options={[any, ...KINDS.map((kind) => ({ value: kind, label: word(t, "audit.kind", kind) }))]}
+          />
+          <SelectField
+            label={t("audit.person")}
+            name="user_id"
+            defaultValue={filters.user_id}
+            options={[any, ...users.map((user) => ({ value: user.id, label: user.full_name }))]}
+          />
+          {filters.patient_id ? <input type="hidden" name="patient_id" value={filters.patient_id} /> : null}
+          <Button type="submit" variant="outline">
+            {t("common.apply")}
+          </Button>
+          <Button asChild variant="ghost">
+            <Link href="/audit">{t("common.clear")}</Link>
+          </Button>
+        </form>
+      </PatientFilter>
 
       <Card className="overflow-hidden py-0">
         {entries.items.length === 0 ? (
           <Empty icon={<FileCheck2 className="size-5" />}>{t("audit.empty")}</Empty>
         ) : (
-          <Table>
+          <Table stack>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{t("audit.col.when")}</TableHead>
@@ -321,11 +323,11 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                         </Link>
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell label={t("audit.col.who")} className="text-sm">
                       {entry.actor_name ?? (entry.actor_id ? word(t, "audit.actor", entry.actor_id) : "—")}
                       <span className="text-muted-foreground block text-xs">{word(t, "audit.kind", entry.actor_kind)}</span>
                     </TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell label={t("audit.col.result")} className="text-sm">
                       <span className={cn(denied && "text-destructive font-medium")}>{denied ? t("audit.denied") : t("audit.done")}</span>
                       {inFull(entry) ? (
                         <span className="block text-xs font-medium text-rose-700 dark:text-rose-300">
@@ -333,7 +335,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-muted-foreground max-w-xs min-w-48 text-xs break-words whitespace-normal">
+                    <TableCell label={t("audit.col.detail")} className="text-muted-foreground max-w-xs min-w-48 text-xs break-words whitespace-normal">
                       {detailOf(entry, names, t) || "—"}
                     </TableCell>
                   </TableRow>

@@ -48,7 +48,7 @@ export function DoctorList({ doctors, locale }: { doctors: Doctor[]; locale: Loc
           <Empty icon={<Stethoscope className="size-5" />}>{t(doctors.length === 0 ? "doctors.empty" : "doctors.noneMatch")}</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
+            <Table stack>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>{t("doctors.col.doctor")}</TableHead>
@@ -72,19 +72,19 @@ export function DoctorList({ doctors, locale }: { doctors: Doctor[]; locale: Loc
                         {doctor.full_name}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell label={t("doctors.col.specialty")} className="text-muted-foreground">
                       {doctor.specialty || "—"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground font-mono text-xs">
+                    <TableCell label={t("doctors.col.phone")} className="text-muted-foreground font-mono text-xs">
                       {doctor.phone ?? "—"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground font-mono text-xs">
+                    <TableCell label={t("doctors.col.secondaryPhone")} className="text-muted-foreground font-mono text-xs">
                       {doctor.secondary_phone ?? "—"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground max-w-[14rem] truncate text-sm">
+                    <TableCell label={t("doctors.col.email")} className="text-muted-foreground max-w-[14rem] truncate text-sm">
                       {doctor.email ?? "—"}
                     </TableCell>
-                    <TableCell>
+                    <TableCell label={t("doctors.col.status")}>
                       {/* An inactive doctor keeps their history but takes no new
                           appointments, so the distinction matters here. */}
                       <Badge

@@ -7,6 +7,7 @@ import { translator } from "@/lib/i18n";
 import { currentLocale } from "@/lib/locale";
 import { isAdmin, requireSession, type Session } from "@/lib/session";
 import { currentTheme } from "@/lib/theme";
+import { longDate } from "@/lib/when";
 
 /** Everything behind the sign-in, inside the shell. */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
@@ -64,7 +65,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       clinicName={session.clinic.name}
       pendingCount={pending}
       nav={nav}
-      labels={{ clinic: t("shell.clinic"), signOut: t("auth.signOut"), menu: t("nav.menu") }}
+      labels={{ clinic: t("shell.clinic"), signOut: t("auth.signOut"), menu: t("nav.menu"), today: longDate(locale) }}
       signOut={signOut}
     >
       {children}

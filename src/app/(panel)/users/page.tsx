@@ -53,7 +53,7 @@ export default async function UsersPage() {
         }
       />
       <Card className="overflow-hidden py-0">
-        <Table>
+        <Table stack>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{t("users.name")}</TableHead>
@@ -77,20 +77,20 @@ export default async function UsersPage() {
                     </div>
                     <div className="text-muted-foreground text-xs">{user.email}</div>
                   </TableCell>
-                  <TableCell>{t(`role.${user.role}`)}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("users.role")}>{t(`role.${user.role}`)}</TableCell>
+                  <TableCell label={t("appointments.col.status")}>
                     <Badge variant="secondary" className={`ring-1 ring-inset ${TONE[user.status]}`}>
                       {t(`users.status.${user.status}`)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell label={t("users.lastSignIn")} className="text-muted-foreground">
                     {user.last_sign_in_at ? stamp(locale).format(new Date(user.last_sign_in_at)) : t("users.never")}
                   </TableCell>
                   <TableCell>
                     {/* Nobody closes their own account or changes their own role, so a clinic is
                         never left without an administrator by accident. */}
                     {own ? null : (
-                      <div className="flex flex-wrap justify-end gap-1.5">
+                      <div className="flex flex-wrap gap-1.5 md:justify-end">
                         {user.status === "disabled" ? (
                           <FormDialog
                             action={changeAccount}

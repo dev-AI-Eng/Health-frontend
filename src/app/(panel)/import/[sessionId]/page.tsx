@@ -38,7 +38,7 @@ export default async function ImportSessionPage({
   const totalRows = session.sheets.reduce((sum, sheet) => sum + sheet.total_rows, 0);
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="max-w-5xl">
       <Link
         href="/import"
         className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1.5 text-sm transition-colors"

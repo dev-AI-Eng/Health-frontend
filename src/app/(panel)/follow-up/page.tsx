@@ -98,18 +98,13 @@ export default async function FollowUpPage({
 
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
-        <PageHeading title={t("followUp.title")} subtitle={t("followUp.subtitle")} />
-        <LiveUpdates
-          labels={{
-            live: t("live.live"),
-            polling: t("live.polling"),
-            updated: t("live.updated"),
-          }}
-        />
-      </div>
+      <PageHeading
+        title={t("followUp.title")}
+        subtitle={t("followUp.subtitle")}
+        action={<LiveUpdates labels={{ live: t("live.live"), polling: t("live.polling"), updated: t("live.updated") }} />}
+      />
 
-      <div className="mb-6 flex flex-wrap gap-2">
+      <div className="mb-5 flex flex-wrap gap-2">
         {FILTERS.map((filter) => (
           <Link
             key={filter.value}
@@ -126,34 +121,39 @@ export default async function FollowUpPage({
         ))}
       </div>
 
-      <PatientFilter locale={locale} path="/follow-up" query={kept} patient={patient} />
-      <form method="get" className="mb-5 flex flex-wrap items-end gap-3">
-        <input type="hidden" name="response" value={selected} />
-        {query.patient ? <input type="hidden" name="patient" value={query.patient} /> : null}
-        <TextField label={t("common.from")} name="from" type="date" defaultValue={from} />
-        <TextField label={t("common.to")} name="to" type="date" defaultValue={to} />
-        <Button type="submit" variant="outline">
-          {t("common.apply")}
-        </Button>
-      </form>
+      <PatientFilter
+        locale={locale}
+        path="/follow-up"
+        query={kept}
+        patient={patient}
+        active={[query.from, query.to].filter(Boolean).length}
+      >
+        <form method="get" className="grid grid-cols-2 items-end gap-3 border-t pt-4 md:flex md:flex-wrap">
+          <input type="hidden" name="response" value={selected} />
+          {query.patient ? <input type="hidden" name="patient" value={query.patient} /> : null}
+          <TextField label={t("common.from")} name="from" type="date" defaultValue={from} />
+          <TextField label={t("common.to")} name="to" type="date" defaultValue={to} />
+          <Button type="submit" variant="outline">
+            {t("common.apply")}
+          </Button>
+        </form>
+      </PatientFilter>
 
       {/* Why this filter means what it means. Without it, "no response" reads
           as a count rather than as an action. */}
-      <p className="text-muted-foreground mb-4 flex items-start gap-2 text-sm">
-        <Info className="mt-0.5 size-3.5 shrink-0" />
-        {selected === "no_response"
-          ? t("followUp.noResponseHint")
-          : selected === "not_yet_reminded"
-            ? t("followUp.notYetHint")
-            : t("followUp.subtitle")}
-      </p>
+      {selected === "no_response" || selected === "not_yet_reminded" ? (
+        <p className="text-muted-foreground mb-4 flex items-start gap-2 text-sm">
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {t(selected === "no_response" ? "followUp.noResponseHint" : "followUp.notYetHint")}
+        </p>
+      ) : null}
 
       <Card className="overflow-hidden py-0">
         {rows.length === 0 ? (
           <Empty icon={<PhoneCall className="size-5" />}>{t("followUp.none")}</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
+            <Table stack>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>{t("appointments.col.patient")}</TableHead>
@@ -176,11 +176,11 @@ export default async function FollowUpPage({
                         {row.patient_name}
                       </Link>
                     </TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell label={t("appointments.col.when")} className="tabular-nums">
                       {when.format(new Date(row.starts_at))}
                     </TableCell>
-                    <TableCell>{row.doctor_name}</TableCell>
-                    <TableCell>
+                    <TableCell label={t("appointments.col.doctor")}>{row.doctor_name}</TableCell>
+                    <TableCell label={t("followUp.response")}>
                       <Badge
                         variant="secondary"
                         className={cn(

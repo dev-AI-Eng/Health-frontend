@@ -45,7 +45,7 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
   const choices = (group: string, codes: string[]) => codes.map((code) => ({ value: code, label: word(t, group, code) }));
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <Link href="/patients" className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1.5 text-sm">
         <ArrowLeft className="size-3.5" />
         {t("patient.back")}

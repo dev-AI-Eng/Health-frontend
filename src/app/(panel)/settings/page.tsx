@@ -21,7 +21,7 @@ export default async function SettingsPage() {
   const settings = result.data;
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <PageHeading title={t("settings.title")} subtitle={t("settings.subtitle")} />
       <Card>
         <CardContent>

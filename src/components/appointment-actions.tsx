@@ -41,7 +41,8 @@ export function AppointmentActions({
   const active = ["hold", "scheduled", "confirmed", "checked_in"].includes(appointment.status);
 
   return (
-    <div className="flex flex-wrap justify-end gap-1.5">
+    // Small enough for the four to stay on one line, on a phone and at the end of a row.
+    <div className="flex flex-wrap gap-1 md:justify-end xl:flex-nowrap [&_button]:px-2 [&_button]:text-xs">
       {["hold", "scheduled"].includes(appointment.status) && start > now ? (
         <FormDialog
           action={confirm}

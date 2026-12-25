@@ -56,7 +56,7 @@ export default async function ExportsPage({ searchParams }: { searchParams: Prom
   const at = stamp(locale);
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <PageHeading title={t("exports.title")} subtitle={t("exports.subtitle")} />
 
       <Card className="mb-8">

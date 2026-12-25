@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { PATH_HEADER, SESSION_COOKIE_NAME } from "@/lib/constants";
 
 /** The pages anybody may open. Everything else needs a session. */
-const PUBLIC = new Set(["/", "/sign-in", "/activate"]);
+const PUBLIC = new Set(["/", "/contacto", "/sign-in", "/activate"]);
 
 /**
  * Runs before every page.
@@ -47,5 +47,5 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|icon.svg).*)"],
 };

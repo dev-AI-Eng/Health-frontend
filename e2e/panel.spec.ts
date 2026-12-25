@@ -396,6 +396,17 @@ test.describe("the interface itself", () => {
     await expect(page.locator("html")).not.toHaveClass(/dark/);
   });
 
+  test("on a phone, a row's buttons are on the screen and the search waits behind one", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/appointments");
+    const name = page.getByLabel("Nombre");
+    await expect(name).toBeHidden();
+    // Whole, not only its edge: in a table to drag sideways it is outside.
+    await expect(page.locator("tbody tr").first().getByRole("button", { name: "Historial" })).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Buscar y filtrar" }).click();
+    await expect(name).toBeVisible();
+  });
+
   test("nothing is wider than a phone, on any page", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const wide: string[] = [];

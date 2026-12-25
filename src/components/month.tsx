@@ -68,7 +68,14 @@ export function Month({ calendar, selected, path, locale }: { calendar: Calendar
           {calendar.days.map((day, index) => {
             const summary = daySummary(day, t);
             return (
-              <li key={day.date} className={cn(index === 0 && LEAD[lead])}>
+              <li
+                key={day.date}
+                className={cn(
+                  index === 0 && LEAD[lead],
+                  // On a phone the month is a list: days off with nothing booked only lengthen it.
+                  day.hours.length === 0 && booked(day) === 0 && !day.holiday && day.date !== today && "max-md:hidden",
+                )}
+              >
                 <Link
                   href={`${path}?month=${calendar.month}&day=${day.date}#agenda`}
                   scroll={false}
@@ -107,20 +114,22 @@ export function Month({ calendar, selected, path, locale }: { calendar: Calendar
 /** Written out, because the stylesheet only has the classes it can read in the source. */
 const LEAD = ["", "md:col-start-2", "md:col-start-3", "md:col-start-4", "md:col-start-5", "md:col-start-6", "md:col-start-7"];
 
+const booked = (day: CalendarDay): number => day.appointments.length;
+
 function daySummary(day: CalendarDay, t: ReturnType<typeof translator>): { text: string; tone?: string }[] {
-  const booked = day.appointments.length;
+  const count = booked(day);
   const allDay = day.time_off.some((off) => off.start === null);
   return [
     ...(day.holiday ? [{ text: t("calendar.holiday"), tone: "text-rose-700 dark:text-rose-300" }] : []),
     ...(day.time_off.length ? [{ text: t("calendar.off"), tone: "text-amber-700 dark:text-amber-300" }] : []),
-    ...(booked
-      ? [{ text: `${booked} ${booked === 1 ? t("calendar.appointment") : t("calendar.appointments")}`, tone: "text-foreground font-medium" }]
+    ...(count
+      ? [{ text: `${count} ${count === 1 ? t("calendar.appointment") : t("calendar.appointments")}`, tone: "text-foreground font-medium" }]
       : []),
     ...(day.free_minutes > 0
       ? [{ text: `${duration(day.free_minutes)} ${t("calendar.free")}`, tone: "text-primary" }]
       : day.hours.length === 0 && !day.holiday && !allDay
         ? [{ text: t("calendar.closed") }]
-        : day.hours.length > 0 && booked
+        : day.hours.length > 0 && count
           ? [{ text: t("calendar.full") }]
           : []),
   ];

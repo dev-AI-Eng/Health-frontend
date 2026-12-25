@@ -18,6 +18,7 @@ import { AlertTriangle, Download, EyeOff, Info } from "lucide-react";
 import { cn } from "cn";
 
 import { Meter } from "@/components/charts";
+import { SelectField, TextField } from "@/components/fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,32 +60,20 @@ export function ReportFilters({
   hidden?: Record<string, string>;
   labels: { from: string; to: string; specialty: string; all: string; apply: string };
 }) {
-  const field = "border-input bg-background h-9 rounded-md border px-3 text-sm";
   return (
-    <form method="get" className="mb-6 flex flex-wrap items-end gap-3">
+    <form method="get" className="mb-6 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <label className="grid gap-1 text-xs font-medium">
-        {labels.from}
-        <input type="date" name="from" defaultValue={from} className={field} required />
-      </label>
-      <label className="grid gap-1 text-xs font-medium">
-        {labels.to}
-        <input type="date" name="to" defaultValue={to} className={field} required />
-      </label>
-      <label className="grid gap-1 text-xs font-medium">
-        {labels.specialty}
-        <select name="specialty" defaultValue={specialty ?? ""} className={field}>
-          <option value="">{labels.all}</option>
-          {specialties.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Button type="submit" size="sm" className="h-9">
+      <TextField label={labels.from} type="date" name="from" defaultValue={from} required />
+      <TextField label={labels.to} type="date" name="to" defaultValue={to} required />
+      <SelectField
+        label={labels.specialty}
+        name="specialty"
+        defaultValue={specialty}
+        options={[{ value: "", label: labels.all }, ...specialties.map((name) => ({ value: name, label: name }))]}
+      />
+      <Button type="submit">
         {labels.apply}
       </Button>
     </form>
@@ -231,7 +220,7 @@ export function RateCard({
         <Meter value={value} label={label} />
         {/* Printed, not linked or tooltipped: Rev3 requires the formula on the
             report, and a tooltip is not on the report. */}
-        <p className="text-muted-foreground mt-1.5 font-mono text-[0.65rem] leading-tight">
+        <p className="text-muted-foreground mt-1.5 text-[0.7rem] leading-snug">
           {formula}
         </p>
       </CardContent>
