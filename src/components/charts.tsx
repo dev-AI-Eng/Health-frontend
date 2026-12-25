@@ -70,15 +70,15 @@ export function BarList({
         const body = (
           <>
             <span className="text-muted-foreground truncate text-xs">{row.label}</span>
-            <span className="relative flex h-4 items-center gap-2">
-              {row.value > 0 ? (
+            <span className="flex h-4 items-center gap-2">
+              {/* A full-width track so every row shows its scale: a value of 0 reads as an
+                  empty bar on the rail, not as bare text with nothing beside it. */}
+              <span className="bg-chart-1/12 relative block h-full flex-1 overflow-hidden rounded-full">
                 <span
-                  className="bg-chart-1 block h-full rounded-r transition-[width] group-hover:opacity-85"
-                  style={{ width: `min(${pct(row.value, top)}, calc(100% - ${row.display ? "6rem" : "3rem"}))` }}
+                  className="bg-chart-1 absolute inset-y-0 left-0 rounded-full transition-[width] group-hover:opacity-85"
+                  style={{ width: pct(row.value, top) }}
                 />
-              ) : (
-                <span className="bg-border block h-full w-px" />
-              )}
+              </span>
               <span className="text-sm font-medium whitespace-nowrap tabular-nums">
                 {row.display ?? row.value}
               </span>

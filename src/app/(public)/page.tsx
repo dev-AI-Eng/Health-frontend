@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarSync,
+  CheckCircle2,
   LayoutDashboard,
   MessageCircleQuestion,
   PhoneCall,
@@ -90,6 +91,10 @@ export default async function LandingPage() {
               </p>
               <p className="bg-muted max-w-[88%] rounded-2xl rounded-tl-sm px-4 py-2.5">{t("landing.example.done")}</p>
             </div>
+            <p className="text-muted-foreground mt-4 flex items-center gap-2 border-t pt-4 text-xs">
+              <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
+              {t("landing.example.panel")}
+            </p>
           </figure>
         </div>
       </section>

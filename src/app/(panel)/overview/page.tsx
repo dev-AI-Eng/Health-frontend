@@ -210,7 +210,7 @@ export default async function OverviewPage({
             { label: t("dash.toResolve"), value: queue.total, icon: Inbox, href: "/escalations", urgent: queue.total > 0 },
             { label: t("dash.toCall"), value: noReply.total, icon: PhoneCall, href: "/follow-up", urgent: noReply.total > 0 },
           ].map(({ label, value, icon: Icon, href, urgent }) => (
-            <li key={label} className="bg-card">
+            <li key={label} className={cn("bg-card", urgent && "bg-amber-50/70 dark:bg-amber-950/25")}>
               <Link href={href} className="group hover:bg-accent/40 block h-full px-4 py-4 transition-colors sm:px-6 sm:py-5">
                 <span className="text-muted-foreground flex items-center gap-2 text-sm">
                   <Icon className={cn("size-4 shrink-0", urgent ? "text-amber-600 dark:text-amber-300" : "text-primary")} aria-hidden />

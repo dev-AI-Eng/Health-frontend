@@ -81,6 +81,7 @@ export const PUBLIC_COPY = {
   ],
   "landing.example.patient": ["Sí, confirmo", "Yes, I confirm"],
   "landing.example.done": ["Su cita quedó confirmada. ¡Gracias!", "Your appointment is confirmed. Thank you!"],
+  "landing.example.panel": ["La clínica lo ve al instante en su panel.", "The clinic sees it in its panel instantly."],
   "landing.lead": [
     "Un asistente que ayuda a clínicas y consultorios a agendar, confirmar y reprogramar citas por WhatsApp. Cuando un caso lo necesita, lo atiende una persona.",
     "An assistant that helps clinics and medical offices schedule, confirm and reschedule appointments over WhatsApp. When a case needs it, a person handles it.",
