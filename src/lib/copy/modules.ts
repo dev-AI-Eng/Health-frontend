@@ -13,8 +13,8 @@ export const MODULES_COPY = {
   "surgical.back": ["Volver a cirugías", "Back to surgery"],
   "surgical.pickSurgeon": ["Elija el cirujano", "Choose the surgeon"],
   "surgical.priorityHint": [
-    "La lista de espera pone primero las emergencias. Solo una emergencia puede empezar entre las 7:00 p. m. y las 6:00 a. m.",
-    "The waitlist puts emergencies first. Only an emergency can start between 7:00 pm and 6:00 am.",
+    "La lista de espera pone primero las emergencias. Entre las 7:00 p. m. y las 6:00 a. m. solo se programan emergencias.",
+    "The waitlist puts emergencies first. Between 7:00 pm and 6:00 am only emergencies are scheduled.",
   ],
   "surgical.supplies": ["Insumos y equipos", "Supplies and equipment"],
   "surgical.suppliesHint": [
@@ -111,8 +111,17 @@ export const MODULES_COPY = {
   "telemedicine.sessions": ["Sesiones", "Sessions"],
   "telemedicine.create": ["Crear sesión", "Create session"],
   "telemedicine.createHint": [
-    "Se crean dos enlaces, uno para el paciente y otro para el médico. El paciente necesita una autorización vigente para telemedicina.",
-    "Two links are created, one for the patient and one for the doctor. The patient needs a live telemedicine authorization.",
+    "Se crean dos enlaces, uno para el paciente y otro para el médico, y se envían por correo a quien tenga uno registrado. El paciente necesita una autorización vigente para telemedicina.",
+    "Two links are created, one for the patient and one for the doctor, and e-mailed to whoever has an address on record. The patient needs a live telemedicine authorization.",
+  ],
+  "telemedicine.colMailed": ["Por correo", "By e-mail"],
+  "telemedicine.mailedPatient": ["Paciente", "Patient"],
+  "telemedicine.mailedDoctor": ["Médico", "Doctor"],
+  "telemedicine.mailed": ["enviado", "sent"],
+  "telemedicine.notMailed": ["sin enviar", "not sent"],
+  "telemedicine.mailedHint": [
+    "Los enlaces se envían solos por correo en pocos minutos. Si uno sigue sin enviar, falta el correo o la autorización de esa persona: cópielo y entréguelo.",
+    "Links are e-mailed on their own within minutes. If one stays unsent, that person's address or authorization is missing: copy it and hand it over.",
   ],
   "telemedicine.copyPatient": ["Copiar enlace del paciente", "Copy patient's link"],
   "telemedicine.copyDoctor": ["Copiar enlace del médico", "Copy doctor's link"],

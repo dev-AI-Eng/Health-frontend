@@ -142,11 +142,13 @@ const KNOWN: Record<string, string> = {
   "El paciente no tiene una autorización vigente para el tratamiento de datos sensibles. Regístrela en su ficha.":
     "The patient has no live authorization for sensitive data. Add it to their record.",
   // surgery
-  "Ese quirófano, anestesiólogo o cirujano ya está ocupado en ese horario.":
-    "That room, anaesthesiologist or surgeon is already busy at that time.",
+  "Ese quirófano, anestesiólogo, cirujano o paciente ya está ocupado en ese horario.":
+    "That room, anaesthesiologist, surgeon or patient is already busy at that time.",
+  "El cirujano no puede ser también el anestesiólogo. Elija otro.":
+    "The surgeon cannot also be the anaesthesiologist. Choose another.",
   "Ningún anestesiólogo del equipo está libre en ese horario.": "No anaesthesiologist on the team is free at that time.",
-  "Entre las 7:00 p. m. y las 6:00 a. m. solo puede empezar una emergencia. Elija otro horario.":
-    "Between 7:00 pm and 6:00 am only an emergency can start. Choose another time.",
+  "Entre las 7:00 p. m. y las 6:00 a. m. solo se puede programar una emergencia. Elija un horario que empiece y termine de día.":
+    "Between 7:00 pm and 6:00 am only an emergency can be scheduled. Choose a time that starts and ends in the day.",
   "Falta la aprobación de: cirujano.": "The surgeon's approval is missing.",
   "Falta la aprobación de: anestesiólogo.": "The anaesthesiologist's approval is missing.",
   "Falta la aprobación de: cirujano, anestesiólogo.": "The surgeon's and the anaesthesiologist's approvals are missing.",
@@ -164,6 +166,8 @@ const KNOWN: Record<string, string> = {
   "El paciente no tiene una autorización vigente para telemedicina. Regístrela en su ficha.":
     "The patient has no live authorization for telemedicine. Add it to their record.",
   "Solo una cita confirmada puede tener sesión de telemedicina.": "Only a confirmed appointment can have a telemedicine session.",
+  "Aún no hay un proveedor de video conectado. Lo conecta quien administra el sistema.":
+    "No video provider is connected yet. The system administrator connects it.",
   "No existe esa sesión de telemedicina.": "That telemedicine session does not exist.",
   "El enlace no está activo en este momento.": "The link is not active right now.",
   // onboarding

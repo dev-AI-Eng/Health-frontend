@@ -376,6 +376,9 @@ export interface TelemedicineSession {
   patient_joined_at: string | null;
   doctor_joined_at: string | null;
   created_at: string;
+  /** When each link was e-mailed; null while it has not been. */
+  patient_link_sent_at: string | null;
+  doctor_link_sent_at: string | null;
   patient_link: string;
   doctor_link: string;
 }

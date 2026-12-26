@@ -152,7 +152,7 @@ const SENTENCES: Record<string, string> = {
   "No se pudo cancelar el chequeo.": "The check-in could not be cancelled.",
   "Chequeo cancelado.": "Check-in cancelled.",
   "No se pudo crear la sesión.": "The session could not be created.",
-  "Sesión creada. Copie los enlaces y entréguelos.": "Session created. Copy the links and hand them over.",
+  "Sesión creada.": "Session created.",
   "No se pudo cerrar la sesión.": "The session could not be closed.",
   "Sesión cerrada. Los enlaces ya no funcionan.": "Session closed. The links no longer work.",
   "No se pudo subir el documento.": "The document could not be uploaded.",

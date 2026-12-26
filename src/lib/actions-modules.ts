@@ -129,7 +129,7 @@ export async function dropCheckin(form: FormData): Promise<ActionResult> {
 export async function openSession(form: FormData): Promise<ActionResult> {
   return attempt("No se pudo crear la sesión.", async ({ clinic }) => {
     await createTelemedicineSession(clinic.id, required(form, "appointment_id", "la cita"));
-    return done("Sesión creada. Copie los enlaces y entréguelos.");
+    return done("Sesión creada.");
   });
 }
 

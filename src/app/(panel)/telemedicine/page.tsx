@@ -65,7 +65,8 @@ export default async function TelemedicinePage() {
         </p>
       ) : null}
 
-      <h2 className="mb-3 text-base font-semibold">{t("telemedicine.sessions")}</h2>
+      <h2 className="mb-1 text-base font-semibold">{t("telemedicine.sessions")}</h2>
+      <p className="text-muted-foreground mb-3 text-sm">{t("telemedicine.mailedHint")}</p>
 
       {rows.length === 0 ? (
         <Card className="py-0">
@@ -79,6 +80,7 @@ export default async function TelemedicinePage() {
                 <TableHead>{t("telemedicine.colPatient")}</TableHead>
                 <TableHead>{t("telemedicine.colStatus")}</TableHead>
                 <TableHead>{t("telemedicine.colWindow")}</TableHead>
+                <TableHead>{t("telemedicine.colMailed")}</TableHead>
                 <TableHead className="text-right">{t("modules.actions")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -93,6 +95,16 @@ export default async function TelemedicinePage() {
                   </TableCell>
                   <TableCell label={t("telemedicine.colWindow")} className="whitespace-nowrap">
                     {at.formatRange(new Date(session.valid_from), new Date(session.valid_until))}
+                  </TableCell>
+                  <TableCell label={t("telemedicine.colMailed")} className="text-sm">
+                    {session.status === "completed" ? "—" : ([
+                      ["telemedicine.mailedPatient", session.patient_link_sent_at],
+                      ["telemedicine.mailedDoctor", session.doctor_link_sent_at],
+                    ] as const).map(([side, sent]) => (
+                      <p key={side} className="whitespace-nowrap">
+                        {t(side)}: {t(sent ? "telemedicine.mailed" : "telemedicine.notMailed")}
+                      </p>
+                    ))}
                   </TableCell>
                   <TableCell>
                     {session.status === "completed" ? null : (

@@ -79,7 +79,7 @@ test("a surgery goes from the request to the confirmation, and not before both a
     await form.getByRole("button", { name: "Programar" }).click();
   };
   await schedule("22:00");
-  await expect(page.getByText(/solo puede empezar una emergencia/)).toBeVisible();
+  await expect(page.getByText(/solo se puede programar una emergencia/)).toBeVisible();
   await page.keyboard.press("Escape");
   await schedule("09:00");
   await expect(page.getByRole("button", { name: "Confirmar cirugía" })).toBeVisible();
