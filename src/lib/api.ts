@@ -572,6 +572,44 @@ export interface ClinicDocument {
 export const listDocuments = (clinicId: string) =>
   get<ClinicDocument[]>("/documents", { clinicId });
 
+// ---------------------------------------- M5: clinic settings (administrator)
+// What an administrator may change about their own clinic. A site's address is
+// editable; its name is not, because it identifies the row. The second-approver
+// toggle can be turned on (with two admins) but never off here — only the
+// operator drops it, so one administrator cannot both reset a colleague and
+// approve an export alone.
+
+export interface ClinicLocationSetting {
+  id: string;
+  name: string;
+  address: string;
+}
+
+export interface ClinicSettings {
+  /** E.164, or null until it is set. Every patient message gives it. */
+  phone: string | null;
+  locations: ClinicLocationSetting[];
+  arrive_minutes_early: number;
+  sms_enabled: boolean;
+  export_second_approver: boolean;
+  /** Administrators who can sign in. A second approver needs two. */
+  active_admins: number;
+}
+
+export interface UpdateSettings {
+  phone: string;
+  arrive_minutes_early: number;
+  sms_enabled: boolean;
+  export_second_approver: boolean;
+  locations: { id: string; address: string }[];
+}
+
+export const getSettings = (clinicId: string) =>
+  get<ClinicSettings>("/review/settings", { clinicId });
+
+export const updateSettings = (clinicId: string, body: UpdateSettings) =>
+  request<ClinicSettings>("/review/settings", { clinicId, method: "PUT", body });
+
 // ----------------------------------------------------------------- the writes
 
 /**

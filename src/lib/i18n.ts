@@ -964,6 +964,50 @@ const COPY = {
   "documents.status.extracted": ["con texto", "extracted"],
   "documents.status.linked": ["vinculado", "linked"],
   "documents.unlinked": ["Sin vincular", "Unlinked"],
+
+  // --- M5: clinic settings
+  "nav.settings": ["Configuración", "Settings"],
+  "settings.title": ["Configuración de la clínica", "Clinic settings"],
+  "settings.subtitle": [
+    "Lo que un administrador puede cambiar de su propia clínica. Cada cambio queda registrado.",
+    "What an administrator can change about their own clinic. Every change is recorded.",
+  ],
+  "settings.phone": ["Teléfono público", "Public phone"],
+  "settings.phoneHint": [
+    "En formato internacional, p. ej. +57 601 555 0101. Todos los mensajes al paciente lo incluyen, así que sin él no se envía nada.",
+    "In international format, e.g. +57 601 555 0101. Every patient message gives it, so nothing is sent without it.",
+  ],
+  "settings.arrive": ["Minutos de antelación", "Minutes to arrive early"],
+  "settings.arriveHint": [
+    "Cuánto antes de la cita se le pide llegar al paciente.",
+    "How long before the appointment the patient is asked to arrive.",
+  ],
+  "settings.sms": ["Enviar SMS", "Send SMS"],
+  "settings.smsHint": [
+    "Activa el SMS como canal, además de WhatsApp.",
+    "Turns SMS on as a channel, alongside WhatsApp.",
+  ],
+  "settings.secondApprover": [
+    "Exigir un segundo aprobador para exportar",
+    "Require a second approver for exports",
+  ],
+  "settings.secondApproverHint": [
+    "Una exportación de datos completos necesita que la apruebe un segundo administrador. Requiere dos administradores, y una vez activado solo el operador del servidor puede quitarlo.",
+    "A full-data export needs a second administrator to approve it. It needs two administrators, and once on only the server operator can remove it.",
+  ],
+  "settings.secondApproverLocked": [
+    "Activado. Solo el operador del servidor puede quitarlo.",
+    "On. Only the server operator can remove it.",
+  ],
+  "settings.needsTwoAdmins": [
+    "Requiere al menos dos administradores.",
+    "Needs at least two administrators.",
+  ],
+  "settings.locations": ["Sedes", "Sites"],
+  "settings.address": ["Dirección", "Address"],
+  "settings.noLocations": ["No hay sedes registradas.", "No sites registered."],
+  "settings.save": ["Guardar", "Save"],
+  "settings.saving": ["Guardando…", "Saving…"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type CopyKey = keyof typeof COPY;

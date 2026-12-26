@@ -27,6 +27,7 @@ import {
   listPatients,
   rescheduleAppointment,
   resolveEscalation,
+  updateSettings,
   type Appointment,
   type Patient,
 } from "@/lib/api";
@@ -358,6 +359,50 @@ export async function correctImportRow(form: FormData): Promise<ActionResult> {
       return { ok: false, message: error.spanish };
     }
     return failure(error, "No se pudo corregir la fila.");
+  }
+}
+
+/**
+ * Save the clinic's settings.
+ *
+ * The addresses arrive as `address.<locationId>` fields, one per site, so a
+ * form that shows three sites sends three of them and the action rebuilds the
+ * list the API expects. The checkboxes are read as present-or-absent, which is
+ * how an unchecked box submits: it sends nothing.
+ *
+ * The API owns the two rules the form cannot: a second approver needs two
+ * administrators, and it can be turned on here but never off (only the operator
+ * drops it). Both come back as a 409 with Spanish the receptionist can read, so
+ * the form does not re-implement them and cannot disagree with the backend.
+ */
+export async function saveSettings(form: FormData): Promise<ActionResult> {
+  try {
+    const clinic = await currentClinic();
+    const minutes = Number(form.get("arrive_minutes_early"));
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 180) {
+      return { ok: false, message: "Los minutos de antelación no son válidos." };
+    }
+    const locations: { id: string; address: string }[] = [];
+    for (const [key, value] of form.entries()) {
+      if (key.startsWith("address.") && typeof value === "string") {
+        locations.push({ id: key.slice("address.".length), address: value.trim() });
+      }
+    }
+    await updateSettings(clinic.id, {
+      phone: String(form.get("phone") ?? "").trim(),
+      arrive_minutes_early: minutes,
+      sms_enabled: form.get("sms_enabled") !== null,
+      export_second_approver: form.get("export_second_approver") !== null,
+      locations,
+    });
+    revalidatePath("/settings");
+    revalidatePath("/");
+    return { ok: true, message: "Configuración guardada." };
+  } catch (error) {
+    if (error instanceof MissingField) {
+      return { ok: false, message: error.spanish };
+    }
+    return failure(error, "No se pudo guardar la configuración.");
   }
 }
 

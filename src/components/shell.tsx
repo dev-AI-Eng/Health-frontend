@@ -30,6 +30,7 @@ import {
   PhoneCall,
   ScanLine,
   Scissors,
+  Settings,
   Stethoscope,
   Sun,
   Upload,
@@ -62,6 +63,7 @@ const ICONS = {
   wellness: HeartPulse,
   telemedicine: Video,
   documents: ScanLine,
+  settings: Settings,
 } as const;
 
 /**
