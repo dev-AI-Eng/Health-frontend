@@ -18,6 +18,10 @@
 import "server-only";
 
 import { SESSION_COOKIE_NAME } from "./constants.ts";
+import { englishForDetail, fetchFailMessage, genericMessage } from "./error-copy.ts";
+
+/** The dashboard language, "es" | "en". */
+type Locale = "es" | "en";
 
 /** Where the Python API listens. Overridden per environment, never per request. */
 export const API_BASE = process.env.API_BASE_URL ?? "http://127.0.0.1:8000";
@@ -68,33 +72,23 @@ export class ApiError extends Error {
  * else falls through to the generic line rather than being guessed at: a wrong
  * explanation is worse than an honest "try again".
  */
-export function spanishFor(status: number, detail?: unknown): string {
+export function spanishFor(status: number, detail?: unknown, locale: Locale = "es"): string {
   // What the API wrote itself is more use than anything generic: "ese horario ya está
   // ocupado", "el número de teléfono no es válido", "esta sección es solo para la
   // administración de la clínica". Only a *string* counts: the framework's own validation
   // failure is a list of English objects. A server error's detail is never shown.
-  if (status < 500 && typeof detail === "string" && looksSpanish(detail)) {
-    return detail;
+  if (status < 500 && typeof detail === "string") {
+    if (locale === "en") {
+      // The API writes its detail in Spanish. In English, show the English for the
+      // ones we have worded; otherwise fall through to the generic English line
+      // rather than leak a Spanish sentence onto an English screen.
+      const english = englishForDetail(detail);
+      if (english) return english;
+    } else if (looksSpanish(detail)) {
+      return detail;
+    }
   }
-  if (status === 401) {
-    return "Su sesión terminó. Ingrese de nuevo.";
-  }
-  if (status === 404) {
-    return "Esta información no está disponible en este momento.";
-  }
-  if (status === 409) {
-    return "Ese horario ya no está disponible. Elija otro.";
-  }
-  if (status === 422) {
-    return "Algún dato no es válido. Revise lo que escribió e intente de nuevo.";
-  }
-  if (status === 429) {
-    return "Demasiadas solicitudes seguidas. Espere un minuto e intente de nuevo.";
-  }
-  if (status >= 500) {
-    return "El sistema no pudo responder. Intente de nuevo en unos minutos.";
-  }
-  return "No se pudo obtener la información. Intente de nuevo en unos minutos.";
+  return genericMessage(status, locale);
 }
 
 /**
@@ -129,6 +123,24 @@ async function browser(): Promise<Record<string, string>> {
   }
 }
 
+/**
+ * Which language to word a failure in: the dashboard's own locale cookie.
+ *
+ * Read fail-safe exactly like `browser()`: `next/headers` resolves only inside
+ * Next, and this file's error paths are exercised in plain Node, where there is
+ * no cookie and Spanish (the product's base language) is the right default.
+ */
+async function requestLocale(): Promise<Locale> {
+  try {
+    // "dashboard_locale" is i18n.ts's LOCALE_COOKIE; hard-coded here to keep this
+    // module free of a runtime import that `node --test` could not resolve.
+    const { cookies } = await import("next/headers");
+    return (await cookies()).get("dashboard_locale")?.value === "en" ? "en" : "es";
+  } catch {
+    return "es";
+  }
+}
+
 export interface Call {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   clinicId?: string;
@@ -156,6 +168,7 @@ export async function send(
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
   const file = body instanceof FormData;
+  const locale = await requestLocale();
 
   let response: Response;
   try {
@@ -181,9 +194,7 @@ export async function send(
       timedOut
         ? `${method} ${API_BASE}${path} timed out after ${timeoutMs}ms.`
         : `${method} ${API_BASE}${path} is unreachable. Is the backend running?`,
-      timedOut
-        ? "El sistema tardó demasiado en responder. Intente de nuevo."
-        : "No hay conexión con el sistema. Intente de nuevo en unos minutos.",
+      fetchFailMessage(timedOut ? "timeout" : "down", locale),
     );
   }
 
@@ -205,7 +216,7 @@ export async function send(
       `${method} ${path} answered ${response.status}: ${
         typeof detail === "string" ? detail : JSON.stringify(detail)
       }`,
-      spanishFor(response.status, detail),
+      spanishFor(response.status, detail, locale),
       requestId,
     );
   }

@@ -519,7 +519,7 @@ export const COPY = {
   "documents.title": ["Documentos", "Documents"],
   "documents.subtitle": [
     "Los registros históricos escaneados, cifrados como una cédula. De solo lectura.",
-    "The scanned historical records, encrypted to the same standard as a cédula. Read-only.",
+    "The scanned historical records, encrypted to the same standard as a national ID. Read-only.",
   ],
   "documents.colFile": ["Archivo", "File"],
   "documents.colKind": ["Tipo", "Kind"],
