@@ -31,6 +31,7 @@ import {
   MessagesSquare,
   PhoneCall,
   ScanLine,
+  UsersRound,
   Scissors,
   Settings,
   Stethoscope,
@@ -67,6 +68,7 @@ const ICONS = {
   documents: ScanLine,
   protocols: BookText,
   exports: DownloadCloud,
+  users: UsersRound,
   settings: Settings,
 } as const;
 

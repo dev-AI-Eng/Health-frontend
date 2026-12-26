@@ -25,17 +25,22 @@ import {
   bookAppointment,
   cancelAppointment,
   confirmHold,
+  inviteUser as apiInviteUser,
   listPatients,
   putProtocol,
   rejectExport,
   requestExport,
   rescheduleAppointment,
+  resetUser,
   resolveEscalation,
+  setUserDisabled,
+  setUserRole,
   updateSettings,
   type Appointment,
   type ExportFormat,
   type ExportReason,
   type Patient,
+  type UserRole,
 } from "@/lib/api";
 import {
   correctRow,
@@ -501,6 +506,100 @@ export async function rejectExportRequest(form: FormData): Promise<ActionResult>
       return { ok: false, message: error.spanish };
     }
     return failure(error, "No se pudo rechazar la exportación.");
+  }
+}
+
+/**
+ * What an invite or reset returns: the one-time activation token and when it
+ * expires, so the screen can show the link for the administrator to hand over.
+ * The token is shown once; the API keeps only its hash.
+ */
+export type InviteResult =
+  | { ok: true; message: string; token: string; expiresAt: string }
+  | { ok: false; message: string; requestId?: string };
+
+function inviteFailure(error: unknown, fallback: string): InviteResult {
+  if (error instanceof MissingField) {
+    return { ok: false, message: error.spanish };
+  }
+  if (error instanceof ApiError) {
+    console.error(`[action] ${error.message}`);
+    return { ok: false, message: error.spanish, requestId: error.requestId };
+  }
+  console.error(`[action] ${error instanceof Error ? error.message : String(error)}`);
+  return { ok: false, message: fallback };
+}
+
+/** Create an account and its activation link. */
+export async function inviteUser(form: FormData): Promise<InviteResult> {
+  try {
+    const clinic = await currentClinic();
+    const invitation = await apiInviteUser(clinic.id, {
+      full_name: required(form, "full_name", "el nombre"),
+      email: required(form, "email", "el correo"),
+      role: required(form, "role", "el rol") as UserRole,
+    });
+    revalidatePath("/users");
+    return {
+      ok: true,
+      message: "Cuenta creada. Comparta el enlace de activación.",
+      token: invitation.activation_token,
+      expiresAt: invitation.activation_expires_at,
+    };
+  } catch (error) {
+    return inviteFailure(error, "No se pudo crear la cuenta.");
+  }
+}
+
+/** A fresh activation link for someone who lost their phone or password. */
+export async function resetUserAccount(form: FormData): Promise<InviteResult> {
+  try {
+    const clinic = await currentClinic();
+    const invitation = await resetUser(clinic.id, required(form, "id", "la cuenta"));
+    revalidatePath("/users");
+    return {
+      ok: true,
+      message: "Enlace nuevo generado. Compártalo con la persona.",
+      token: invitation.activation_token,
+      expiresAt: invitation.activation_expires_at,
+    };
+  } catch (error) {
+    return inviteFailure(error, "No se pudo generar el enlace.");
+  }
+}
+
+/** Close or reopen an account. The `disabled` field says which. */
+export async function toggleUserDisabled(form: FormData): Promise<ActionResult> {
+  try {
+    const clinic = await currentClinic();
+    const disabled = form.get("disabled") === "true";
+    await setUserDisabled(clinic.id, required(form, "id", "la cuenta"), disabled);
+    revalidatePath("/users");
+    return { ok: true, message: disabled ? "Cuenta cerrada." : "Cuenta reabierta." };
+  } catch (error) {
+    if (error instanceof MissingField) {
+      return { ok: false, message: error.spanish };
+    }
+    return failure(error, "No se pudo cambiar la cuenta.");
+  }
+}
+
+/** Change what an account may do. The person signs in again with the new role. */
+export async function changeUserRole(form: FormData): Promise<ActionResult> {
+  try {
+    const clinic = await currentClinic();
+    await setUserRole(
+      clinic.id,
+      required(form, "id", "la cuenta"),
+      required(form, "role", "el rol") as UserRole,
+    );
+    revalidatePath("/users");
+    return { ok: true, message: "Rol actualizado." };
+  } catch (error) {
+    if (error instanceof MissingField) {
+      return { ok: false, message: error.spanish };
+    }
+    return failure(error, "No se pudo cambiar el rol.");
   }
 }
 

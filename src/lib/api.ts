@@ -234,6 +234,10 @@ export async function request<T>(
     );
   }
 
+  // A 204 (an accepted write that returns nothing, like completing an
+  // activation) has an empty body, and response.json() would throw on it.
+  if (response.status === 204) return undefined as T;
+
   return (await response.json()) as T;
 }
 
@@ -712,6 +716,75 @@ export const linkExport = (clinicId: string, id: string) =>
   request<{ token: string; expires_at: string }>(`/review/exports/${id}/link`, {
     clinicId,
     method: "POST",
+  });
+
+// ---------------------------------------------- M5/M11: clinic user accounts
+// An account is created with a one-time activation link, never a password: the
+// person sets their own password and enrolls their phone through /activate, so
+// nobody else ever knows either. The link's token is returned once, here, for
+// the administrator to hand over.
+
+export type UserRole = "clinic_admin" | "staff";
+export type UserStatus = "active" | "invited" | "locked" | "disabled";
+
+export interface ClinicUser {
+  id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  status: UserStatus;
+  created_at: string;
+  last_sign_in_at: string | null;
+}
+
+export interface Invitation {
+  user: ClinicUser;
+  activation_token: string;
+  activation_expires_at: string;
+}
+
+export const listUsers = (clinicId: string) =>
+  get<ClinicUser[]>("/review/users", { clinicId });
+
+export const inviteUser = (
+  clinicId: string,
+  body: { full_name: string; email: string; role: UserRole },
+) => request<Invitation>("/review/users", { clinicId, method: "POST", body });
+
+export const resetUser = (clinicId: string, id: string) =>
+  request<Invitation>(`/review/users/${id}/reset`, { clinicId, method: "POST" });
+
+export const setUserDisabled = (clinicId: string, id: string, disabled: boolean) =>
+  request<ClinicUser>(`/review/users/${id}/${disabled ? "disable" : "enable"}`, {
+    clinicId,
+    method: "POST",
+  });
+
+export const setUserRole = (clinicId: string, id: string, role: UserRole) =>
+  request<ClinicUser>(`/review/users/${id}/role`, { clinicId, method: "POST", body: { role } });
+
+// ---------------------------------------------- M5/M11: account activation
+// Pre-auth: the person has no session yet. The token lives in the /activate URL
+// fragment, which never reaches a server by itself, and is posted to these
+// through a server action so it stays out of every server-side URL log too.
+
+export interface Enrolment {
+  full_name: string;
+  email: string;
+  clinic_name: string;
+  /** For typing by hand when the camera cannot read the code. */
+  totp_secret: string;
+  /** An SVG data URI. */
+  totp_qr: string;
+}
+
+export const openActivation = (token: string) =>
+  request<Enrolment>("/auth/activation", { method: "POST", body: { token } });
+
+export const completeActivation = (token: string, password: string, code: string) =>
+  request<void>("/auth/activation/complete", {
+    method: "POST",
+    body: { token, password, code },
   });
 
 // ----------------------------------------------------------------- the writes
