@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ApiError, type Call, send } from "@/lib/api";
+import { ApiError, type Call, requestLocale, send } from "@/lib/api";
 import { currentSession } from "@/lib/session";
 
 /**
@@ -14,7 +14,12 @@ export async function download(path: string, params: Call["params"]): Promise<Re
   try {
     const session = await currentSession();
     if (!session) return say("Su sesión terminó. Ingrese de nuevo.", 401);
-    const file = await send(path, { clinicId: session.clinic.id, params, timeoutMs: 120_000 });
+    // The file is built in the dashboard's language; the API labels it accordingly.
+    const file = await send(path, {
+      clinicId: session.clinic.id,
+      params: { ...params, locale: await requestLocale() },
+      timeoutMs: 120_000,
+    });
     const headers = new Headers({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
     for (const name of ["content-type", "content-disposition", "content-length"]) {
       const value = file.headers.get(name);

@@ -130,7 +130,7 @@ async function browser(): Promise<Record<string, string>> {
  * Next, and this file's error paths are exercised in plain Node, where there is
  * no cookie and Spanish (the product's base language) is the right default.
  */
-async function requestLocale(): Promise<Locale> {
+export async function requestLocale(): Promise<Locale> {
   try {
     // "dashboard_locale" is i18n.ts's LOCALE_COOKIE; hard-coded here to keep this
     // module free of a runtime import that `node --test` could not resolve.
