@@ -25,6 +25,7 @@ import {
   getZoneReport,
 } from "@/lib/api-import";
 import { type CopyKey, translator } from "@/lib/i18n";
+import { formulaText } from "@/lib/formulas";
 import { load } from "@/lib/load";
 import { plainDate } from "@/lib/when";
 import { currentLocale } from "@/lib/locale";
@@ -204,7 +205,7 @@ export default async function ReportsPage({
               value={value}
               /* The formula comes from the API, not from here: a copy in the
                  frontend is a copy that drifts from the SQL. */
-              formula={summary.formulas[name] ?? ""}
+              formula={formulaText(locale, name, summary.formulas[name])}
               noData={t("reports.noData")}
             />
           ))}
@@ -258,6 +259,7 @@ export default async function ReportsPage({
             ) : null}
             <DoctorTable
               report={doctors}
+              locale={locale}
               labels={{
                 doctor: t("nav.doctors"),
                 specialty: t("range.specialty"),

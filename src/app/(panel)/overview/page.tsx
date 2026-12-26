@@ -33,6 +33,7 @@ import {
   type ReportSummary,
 } from "@/lib/api-import";
 import { getSetup } from "@/lib/api-panel";
+import { formulaText } from "@/lib/formulas";
 import { type CopyKey, intlLocale, type Locale, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -436,21 +437,21 @@ function Figures({
       value: pct.compliance_pct === null ? "—" : `${pct.compliance_pct}%`,
       meter: pct.compliance_pct,
       delta: <Delta current={pct.compliance_pct ?? null} previous={was.compliance_pct ?? null} goodWhenUp unit={t("dash.points")} label={vs} />,
-      foot: report.formulas.compliance_pct,
+      foot: formulaText(locale, "compliance_pct", report.formulas.compliance_pct),
     },
     {
       label: t("reports.rate.noShow"),
       value: pct.no_show_pct === null ? "—" : `${pct.no_show_pct}%`,
       meter: pct.no_show_pct,
       delta: <Delta current={pct.no_show_pct ?? null} previous={was.no_show_pct ?? null} goodWhenUp={false} unit={t("dash.points")} label={vs} />,
-      foot: report.formulas.no_show_pct,
+      foot: formulaText(locale, "no_show_pct", report.formulas.no_show_pct),
     },
     {
       label: t("reports.rate.cancellation"),
       value: pct.cancellation_pct === null ? "—" : `${pct.cancellation_pct}%`,
       meter: pct.cancellation_pct,
       delta: <Delta current={pct.cancellation_pct ?? null} previous={was.cancellation_pct ?? null} goodWhenUp={false} unit={t("dash.points")} label={vs} />,
-      foot: report.formulas.cancellation_pct,
+      foot: formulaText(locale, "cancellation_pct", report.formulas.cancellation_pct),
     },
   ];
 

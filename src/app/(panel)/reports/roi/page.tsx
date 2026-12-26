@@ -6,6 +6,7 @@ import { TextField } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getRoi, type Roi } from "@/lib/api-import";
+import { formulaText } from "@/lib/formulas";
 import { type CopyKey, intlLocale, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
@@ -109,7 +110,7 @@ export default async function RoiPage({ searchParams }: { searchParams: Promise<
                 {roi.roi_pct === null ? t("roi.notComputable") : `${number.format(roi.roi_pct)}%`}
               </p>
               <p className="text-muted-foreground mt-1.5 text-[0.7rem]">
-                {roi.formulas.roi_pct}
+                {formulaText(locale, "roi_pct", roi.formulas.roi_pct)}
               </p>
             </CardContent>
           </Card>
@@ -127,7 +128,7 @@ export default async function RoiPage({ searchParams }: { searchParams: Promise<
                   <p className="mt-1 text-xl font-semibold tabular-nums">{row.text}</p>
                   {roi.formulas[row.key] ? (
                     <p className="text-muted-foreground mt-1.5 text-[0.7rem] leading-tight">
-                      {roi.formulas[row.key]}
+                      {formulaText(locale, row.key, roi.formulas[row.key])}
                     </p>
                   ) : null}
                 </CardContent>

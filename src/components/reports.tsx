@@ -22,6 +22,8 @@ import { SelectField, TextField } from "@/components/fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { formulaText } from "@/lib/formulas";
+import type { Locale } from "@/lib/i18n";
 import {
   Table,
   TableBody,
@@ -111,9 +113,11 @@ const SIDES = ["patient", "doctor", "clinic", "unstated"] as const;
  */
 export function DoctorTable({
   report,
+  locale,
   labels,
 }: {
   report: DoctorReport;
+  locale: Locale;
   labels: {
     doctor: string;
     specialty: string;
@@ -182,7 +186,7 @@ export function DoctorTable({
             <dt className="font-medium">
               {name === "days_scheduled" ? labels.daysScheduled : labels.daysWorked}:
             </dt>
-            <dd className="font-mono">{text}</dd>
+            <dd className="font-mono">{formulaText(locale, name, text)}</dd>
           </div>
         ))}
       </dl>
