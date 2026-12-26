@@ -252,3 +252,122 @@ export const rejectExport = (clinicId: string, id: string) =>
 
 export const linkExport = (clinicId: string, id: string) =>
   post<{ token: string; expires_at: string }>(`/review/exports/${id}/link`, { clinicId });
+
+// ---------------------------------------------------- modules (M6-M10)
+// Read-only views over the clinical modules, all administrator-only on the API.
+
+// Surgery (M6)
+export type SurgeryStatus = "requested" | "scheduled" | "confirmed" | "completed" | "cancelled";
+export type SurgeryPriority = "emergency" | "urgent" | "routine";
+
+export interface Surgery {
+  id: string;
+  status: SurgeryStatus;
+  priority: SurgeryPriority;
+  specialty: string;
+  patient_name: string;
+  surgeon_name: string;
+  room_name: string | null;
+  anesthesiologist_id: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+export interface OperatingRoom {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+export interface Anesthesiologist {
+  doctor_id: string;
+  name: string;
+  active: boolean;
+}
+
+export const listSurgeryWaitlist = (clinicId: string) =>
+  get<Surgery[]>("/surgical/waitlist", { clinicId });
+
+export const listOperatingRooms = (clinicId: string) =>
+  get<OperatingRoom[]>("/surgical/rooms", { clinicId });
+
+export const listAnesthesiologists = (clinicId: string) =>
+  get<Anesthesiologist[]>("/surgical/anesthesiologists", { clinicId });
+
+// Wellness (M7)
+export type WellnessStatus = "scheduled" | "sent" | "replied" | "cancelled";
+
+export interface WellnessCheckin {
+  id: string;
+  patient_name: string;
+  status: WellnessStatus;
+  scheduled_for: string;
+  sent_at: string | null;
+  replied_at: string | null;
+}
+
+export const listCheckins = (clinicId: string) =>
+  get<WellnessCheckin[]>("/wellness/checkins", { clinicId });
+
+// Telemedicine (M9)
+export type TelemedicineStatus = "scheduled" | "joined" | "completed";
+
+export interface TelemedicineSession {
+  id: string;
+  appointment_id: string;
+  patient_id: string;
+  patient_name: string | null;
+  status: TelemedicineStatus;
+  provider: string;
+  valid_from: string;
+  valid_until: string;
+  patient_joined_at: string | null;
+  doctor_joined_at: string | null;
+  created_at: string;
+  patient_link: string;
+  doctor_link: string;
+}
+
+export const listTelemedicineSessions = (clinicId: string) =>
+  get<TelemedicineSession[]>("/telemedicine/sessions", { clinicId });
+
+// Documents (M8)
+export type DocumentKind = "typed" | "handwritten";
+export type DocumentStatus = "uploaded" | "extracted" | "linked";
+
+export interface ClinicDocument {
+  id: string;
+  kind: DocumentKind;
+  status: DocumentStatus;
+  mime_type: string;
+  original_filename: string | null;
+  patient_id: string | null;
+  patient_name: string | null;
+  document_date: string | null;
+  document_type: string | null;
+  uploaded_at: string;
+  ocr_text: string | null;
+}
+
+export const listDocuments = (clinicId: string) =>
+  get<ClinicDocument[]>("/documents", { clinicId });
+
+// Protocol knowledge base (M10)
+export type ProtocolTopic = "confirmation";
+
+export interface ClinicProtocol {
+  topic: ProtocolTopic;
+  title: string;
+  content: string;
+  active: boolean;
+  created_at: string;
+}
+
+export const listProtocols = (clinicId: string) =>
+  get<ClinicProtocol[]>("/review/protocols", { clinicId });
+
+export const setProtocol = (
+  clinicId: string,
+  topic: string,
+  body: { title: string; content: string; active: boolean },
+) => request<ClinicProtocol>(`/review/protocols/${topic}`, { method: "PUT", clinicId, body });

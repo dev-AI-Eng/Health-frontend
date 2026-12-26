@@ -16,6 +16,7 @@ import {
   requestExport,
   resetUser,
   saveSettings,
+  setProtocol,
 } from "@/lib/api-panel";
 
 type Refused = { ok: false; message: string; requestId?: string };
@@ -88,6 +89,17 @@ export async function saveClinic(form: FormData): Promise<ActionResult> {
         .map((key) => ({ id: key.slice("address.".length), address: optional(form, key) ?? "" })),
     });
     return done("Configuración guardada.");
+  });
+}
+
+export async function saveProtocol(form: FormData): Promise<ActionResult> {
+  return attempt("No se pudo guardar el protocolo.", async ({ clinic }) => {
+    await setProtocol(clinic.id, required(form, "topic", "el tema"), {
+      title: required(form, "title", "el título"),
+      content: required(form, "content", "el contenido"),
+      active: form.get("active") !== null,
+    });
+    return done("Protocolo guardado.");
   });
 }
 

@@ -30,13 +30,18 @@ import {
   Menu,
   Moon,
   BarChart3,
+  BookText,
   ClipboardList,
+  HeartPulse,
   MessagesSquare,
   PhoneCall,
+  ScanLine,
+  Scissors,
   Stethoscope,
   Sun,
   Upload,
   Users,
+  Video,
 } from "lucide-react";
 import { cn } from "cn";
 
@@ -66,6 +71,11 @@ const ICONS = {
   conversation: MessagesSquare,
   reports: BarChart3,
   followUp: ClipboardList,
+  surgical: Scissors,
+  wellness: HeartPulse,
+  telemedicine: Video,
+  documents: ScanLine,
+  protocols: BookText,
 } as const;
 
 /** One sidebar destination, its label already in the chosen language. */

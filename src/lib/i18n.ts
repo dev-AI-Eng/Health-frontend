@@ -447,6 +447,122 @@ export const COPY = {
 
   // ------------------------------------------------- M0: the audit log
   "nav.audit": ["Bitácora", "Audit log"],
+
+  // ----------------------------------------------- modules (M6-M10)
+  "nav.modules": ["Módulos", "Modules"],
+  "nav.surgical": ["Cirugías", "Surgery"],
+  "nav.wellness": ["Bienestar", "Wellness"],
+  "nav.telemedicine": ["Teleconsulta", "Telemedicine"],
+  "nav.documents": ["Documentos", "Documents"],
+  "nav.protocols": ["Protocolos", "Protocols"],
+
+  // Surgery (M6)
+  "surgical.title": ["Cirugías", "Surgery"],
+  "surgical.subtitle": [
+    "La lista de espera quirúrgica y los recursos del quirófano. De solo lectura.",
+    "The surgical waitlist and the operating-room resources. Read-only.",
+  ],
+  "surgical.colPatient": ["Paciente", "Patient"],
+  "surgical.colSpecialty": ["Especialidad", "Specialty"],
+  "surgical.colSurgeon": ["Cirujano", "Surgeon"],
+  "surgical.colPriority": ["Prioridad", "Priority"],
+  "surgical.colStatus": ["Estado", "Status"],
+  "surgical.colRoom": ["Quirófano", "Room"],
+  "surgical.colWhen": ["Programada", "Scheduled for"],
+  "surgical.status.requested": ["Solicitada", "Requested"],
+  "surgical.status.scheduled": ["Programada", "Scheduled"],
+  "surgical.status.confirmed": ["Confirmada", "Confirmed"],
+  "surgical.status.completed": ["Completada", "Completed"],
+  "surgical.status.cancelled": ["Cancelada", "Cancelled"],
+  "surgical.priority.emergency": ["Emergencia", "Emergency"],
+  "surgical.priority.urgent": ["Urgente", "Urgent"],
+  "surgical.priority.routine": ["Rutina", "Routine"],
+  "surgical.rooms": ["Quirófanos", "Operating rooms"],
+  "surgical.anesthesiologists": ["Anestesiólogos", "Anesthesiologists"],
+  "surgical.inactive": ["inactivo", "inactive"],
+  "surgical.none": ["No hay cirugías en la lista de espera.", "No surgeries on the waitlist."],
+
+  // Wellness (M7)
+  "wellness.title": ["Bienestar", "Wellness"],
+  "wellness.subtitle": [
+    "Los chequeos de bienestar programados y su estado. De solo lectura.",
+    "The scheduled wellness check-ins and their status. Read-only.",
+  ],
+  "wellness.colPatient": ["Paciente", "Patient"],
+  "wellness.colStatus": ["Estado", "Status"],
+  "wellness.colScheduled": ["Programado", "Scheduled"],
+  "wellness.colSent": ["Enviado", "Sent"],
+  "wellness.colReplied": ["Respondido", "Replied"],
+  "wellness.status.scheduled": ["Programado", "Scheduled"],
+  "wellness.status.sent": ["Enviado", "Sent"],
+  "wellness.status.replied": ["Respondido", "Replied"],
+  "wellness.status.cancelled": ["Cancelado", "Cancelled"],
+  "wellness.none": ["No hay chequeos de bienestar.", "No wellness check-ins."],
+
+  // Telemedicine (M9)
+  "telemedicine.title": ["Teleconsulta", "Telemedicine"],
+  "telemedicine.subtitle": [
+    "Las sesiones de teleconsulta ligadas a citas confirmadas. De solo lectura.",
+    "The telemedicine sessions tied to confirmed appointments. Read-only.",
+  ],
+  "telemedicine.colPatient": ["Paciente", "Patient"],
+  "telemedicine.colStatus": ["Estado", "Status"],
+  "telemedicine.colProvider": ["Proveedor", "Provider"],
+  "telemedicine.colWindow": ["Ventana", "Window"],
+  "telemedicine.colCreated": ["Creada", "Created"],
+  "telemedicine.status.scheduled": ["Programada", "Scheduled"],
+  "telemedicine.status.joined": ["En curso", "Joined"],
+  "telemedicine.status.completed": ["Completada", "Completed"],
+  "telemedicine.none": ["No hay sesiones de teleconsulta.", "No telemedicine sessions."],
+
+  // Documents (M8)
+  "documents.title": ["Documentos", "Documents"],
+  "documents.subtitle": [
+    "Los registros históricos escaneados, cifrados como una cédula. De solo lectura.",
+    "The scanned historical records, encrypted to the same standard as a cédula. Read-only.",
+  ],
+  "documents.colFile": ["Archivo", "File"],
+  "documents.colKind": ["Tipo", "Kind"],
+  "documents.colStatus": ["Estado", "Status"],
+  "documents.colPatient": ["Paciente", "Patient"],
+  "documents.colDate": ["Fecha del documento", "Document date"],
+  "documents.colUploaded": ["Cargado", "Uploaded"],
+  "documents.kind.typed": ["Mecanografiado", "Typed"],
+  "documents.kind.handwritten": ["Manuscrito", "Handwritten"],
+  "documents.status.uploaded": ["Cargado", "Uploaded"],
+  "documents.status.extracted": ["Extraído", "Extracted"],
+  "documents.status.linked": ["Vinculado", "Linked"],
+  "documents.unlinked": ["Sin vincular", "Unlinked"],
+  "documents.none": ["No hay documentos.", "No documents."],
+
+  // Protocols (M10)
+  "protocols.title": ["Protocolos de la clínica", "Clinic protocols"],
+  "protocols.subtitle": [
+    "La redacción propia de la clínica que el agente añade a sus mensajes. Es un dato verificado: un texto que daría consejo médico o una indicación de preparación se rechaza al guardar.",
+    "The clinic's own wording that the agent adds to its messages. It is a verified fact: text that would give medical advice or a preparation instruction is refused on save.",
+  ],
+  "protocols.topic.confirmation": ["Confirmación de cita", "Appointment confirmation"],
+  "protocols.topicHint.confirmation": [
+    "La nota con la que termina la confirmación de una cita.",
+    "The note a confirmation ends with.",
+  ],
+  "protocols.titleField": ["Título (para el personal)", "Title (for staff)"],
+  "protocols.content": ["Contenido", "Content"],
+  "protocols.contentHint": [
+    "La redacción propia de la clínica, tal cual. No puede dar consejo médico ni indicaciones de preparación clínica. Máximo 200 caracteres.",
+    "The clinic's own wording, verbatim. It may not give medical advice or clinical-preparation instructions. 200 characters max.",
+  ],
+  "protocols.active": ["Activo", "Active"],
+  "protocols.activeHint": [
+    "Si se desactiva, se conserva pero el agente no lo usa.",
+    "Turned off, it is kept but the agent does not use it.",
+  ],
+  "protocols.save": ["Guardar protocolo", "Save protocol"],
+  "protocols.saved": ["Protocolo guardado.", "Protocol saved."],
+  "protocols.none": [
+    "Aún no hay un protocolo para este tema. Escriba uno y guárdelo.",
+    "No protocol for this topic yet. Write one and save it.",
+  ],
   "audit.title": ["Bitácora de accesos", "Access audit log"],
   "audit.verifying": [
     "Verificando la cadena de registros…",

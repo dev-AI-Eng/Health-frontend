@@ -55,6 +55,16 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         { href: "/setup", label: t("nav.setup"), icon: "setup" },
       ],
     });
+    nav.push({
+      heading: t("nav.modules"),
+      items: [
+        { href: "/surgical", label: t("nav.surgical"), icon: "surgical" },
+        { href: "/wellness", label: t("nav.wellness"), icon: "wellness" },
+        { href: "/telemedicine", label: t("nav.telemedicine"), icon: "telemedicine" },
+        { href: "/documents", label: t("nav.documents"), icon: "documents" },
+        { href: "/protocols", label: t("nav.protocols"), icon: "protocols" },
+      ],
+    });
   }
 
   return (
