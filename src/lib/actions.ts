@@ -25,6 +25,7 @@ import {
   cancelAppointment,
   confirmHold,
   listPatients,
+  putProtocol,
   rescheduleAppointment,
   resolveEscalation,
   updateSettings,
@@ -403,6 +404,34 @@ export async function saveSettings(form: FormData): Promise<ActionResult> {
       return { ok: false, message: error.spanish };
     }
     return failure(error, "No se pudo guardar la configuración.");
+  }
+}
+
+/**
+ * Save a clinic protocol.
+ *
+ * The content gate lives in the API, not here: wording that would give medical
+ * advice comes back as a 422 with Spanish the receptionist reads, so the form
+ * cannot disagree with how the conversation agent gates the same text.
+ */
+export async function saveProtocol(form: FormData): Promise<ActionResult> {
+  try {
+    const clinic = await currentClinic();
+    const topic = required(form, "topic", "el tema");
+    const title = required(form, "title", "el título");
+    const content = required(form, "content", "el contenido");
+    await putProtocol(clinic.id, topic, {
+      title,
+      content,
+      active: form.get("active") !== null,
+    });
+    revalidatePath("/protocols");
+    return { ok: true, message: "Protocolo guardado." };
+  } catch (error) {
+    if (error instanceof MissingField) {
+      return { ok: false, message: error.spanish };
+    }
+    return failure(error, "No se pudo guardar el protocolo.");
   }
 }
 

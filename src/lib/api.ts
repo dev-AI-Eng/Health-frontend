@@ -610,6 +610,29 @@ export const getSettings = (clinicId: string) =>
 export const updateSettings = (clinicId: string, body: UpdateSettings) =>
   request<ClinicSettings>("/review/settings", { clinicId, method: "PUT", body });
 
+// ---------------------------------- M10/M11: clinic protocol knowledge base
+// The clinic's own protocol wording, which the conversation agent draws on as a
+// verified source. The content is gated by the API the same way the agent gates
+// it: wording that would give medical advice or a preparation instruction is
+// refused at save time (422), never stored and dropped later.
+
+export interface ClinicProtocol {
+  topic: string;
+  title: string;
+  content: string;
+  active: boolean;
+  created_at: string;
+}
+
+export const listProtocols = (clinicId: string) =>
+  get<ClinicProtocol[]>("/review/protocols", { clinicId });
+
+export const putProtocol = (
+  clinicId: string,
+  topic: string,
+  body: { title: string; content: string; active: boolean },
+) => request<ClinicProtocol>(`/review/protocols/${topic}`, { clinicId, method: "PUT", body });
+
 // ----------------------------------------------------------------- the writes
 
 /**

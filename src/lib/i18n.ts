@@ -1008,6 +1008,36 @@ const COPY = {
   "settings.noLocations": ["No hay sedes registradas.", "No sites registered."],
   "settings.save": ["Guardar", "Save"],
   "settings.saving": ["Guardando…", "Saving…"],
+
+  // --- M10/M11: clinic protocol knowledge base
+  "nav.protocols": ["Protocolos", "Protocols"],
+  "protocols.title": ["Protocolos de la clínica", "Clinic protocols"],
+  "protocols.subtitle": [
+    "La redacción propia de la clínica que el agente añade a sus mensajes. Es un dato verificado como cualquier otro: un texto que daría consejo médico o una indicación de preparación se rechaza al guardar, no después.",
+    "The clinic's own wording that the agent adds to its messages. It is a verified fact like any other: text that would give medical advice or a preparation instruction is refused on save, not later.",
+  ],
+  "protocols.topic.confirmation": ["Confirmación de cita", "Appointment confirmation"],
+  "protocols.topicHint.confirmation": [
+    "La nota con la que termina la confirmación de una cita.",
+    "The note a confirmation ends with.",
+  ],
+  "protocols.titleField": ["Título (para el personal)", "Title (for staff)"],
+  "protocols.content": ["Contenido", "Content"],
+  "protocols.contentHint": [
+    "La redacción propia de la clínica, tal cual. No puede dar consejo médico ni indicaciones de preparación clínica. Máximo 200 caracteres.",
+    "The clinic's own wording, verbatim. It may not give medical advice or clinical-preparation instructions. 200 characters max.",
+  ],
+  "protocols.active": ["Activo", "Active"],
+  "protocols.activeHint": [
+    "Si se desactiva, se conserva pero el agente no lo usa.",
+    "Turned off, it is kept but the agent does not use it.",
+  ],
+  "protocols.none": [
+    "Aún no hay un protocolo para este tema. Escriba uno y guárdelo.",
+    "No protocol for this topic yet. Write one and save it.",
+  ],
+  "protocols.save": ["Guardar", "Save"],
+  "protocols.saving": ["Guardando…", "Saving…"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type CopyKey = keyof typeof COPY;

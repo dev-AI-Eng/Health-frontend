@@ -25,6 +25,7 @@ import {
   Menu,
   Moon,
   BarChart3,
+  BookText,
   ClipboardList,
   MessagesSquare,
   PhoneCall,
@@ -63,6 +64,7 @@ const ICONS = {
   wellness: HeartPulse,
   telemedicine: Video,
   documents: ScanLine,
+  protocols: BookText,
   settings: Settings,
 } as const;
 
