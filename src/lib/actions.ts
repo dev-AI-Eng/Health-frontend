@@ -21,15 +21,20 @@ import { revalidatePath } from "next/cache";
 
 import {
   ApiError,
+  approveExport,
   bookAppointment,
   cancelAppointment,
   confirmHold,
   listPatients,
   putProtocol,
+  rejectExport,
+  requestExport,
   rescheduleAppointment,
   resolveEscalation,
   updateSettings,
   type Appointment,
+  type ExportFormat,
+  type ExportReason,
   type Patient,
 } from "@/lib/api";
 import {
@@ -432,6 +437,70 @@ export async function saveProtocol(form: FormData): Promise<ActionResult> {
       return { ok: false, message: error.spanish };
     }
     return failure(error, "No se pudo guardar el protocolo.");
+  }
+}
+
+/**
+ * Ask for a controlled data export.
+ *
+ * The password and phone code are re-proved here and never stored: the API
+ * verifies them against the signed-in account and forgets them. A clinic that
+ * requires a second approver answers 409 when it has none; a wrong password or
+ * code answers 403. Both arrive as Spanish the administrator reads.
+ */
+export async function startExport(form: FormData): Promise<ActionResult> {
+  try {
+    const clinic = await currentClinic();
+    await requestExport(clinic.id, {
+      password: required(form, "password", "la contraseña"),
+      code: required(form, "code", "el código"),
+      starts_on: required(form, "starts_on", "la fecha inicial"),
+      ends_on: required(form, "ends_on", "la fecha final"),
+      format: required(form, "format", "el formato") as ExportFormat,
+      reason_code: required(form, "reason_code", "el motivo") as ExportReason,
+      justification: required(form, "justification", "la justificación"),
+      ticket_reference: required(form, "ticket_reference", "la referencia"),
+    });
+    revalidatePath("/exports");
+    return { ok: true, message: "Solicitud de exportación registrada." };
+  } catch (error) {
+    if (error instanceof MissingField) {
+      return { ok: false, message: error.spanish };
+    }
+    return failure(error, "No se pudo registrar la solicitud.");
+  }
+}
+
+/** Approve another administrator's export, re-proving who is approving. */
+export async function approveExportRequest(form: FormData): Promise<ActionResult> {
+  try {
+    const clinic = await currentClinic();
+    await approveExport(clinic.id, required(form, "id", "la solicitud"), {
+      password: required(form, "password", "la contraseña"),
+      code: required(form, "code", "el código"),
+    });
+    revalidatePath("/exports");
+    return { ok: true, message: "Exportación aprobada." };
+  } catch (error) {
+    if (error instanceof MissingField) {
+      return { ok: false, message: error.spanish };
+    }
+    return failure(error, "No se pudo aprobar la exportación.");
+  }
+}
+
+/** Reject another administrator's export. No step-up: rejecting discloses nothing. */
+export async function rejectExportRequest(form: FormData): Promise<ActionResult> {
+  try {
+    const clinic = await currentClinic();
+    await rejectExport(clinic.id, required(form, "id", "la solicitud"));
+    revalidatePath("/exports");
+    return { ok: true, message: "Exportación rechazada." };
+  } catch (error) {
+    if (error instanceof MissingField) {
+      return { ok: false, message: error.spanish };
+    }
+    return failure(error, "No se pudo rechazar la exportación.");
   }
 }
 

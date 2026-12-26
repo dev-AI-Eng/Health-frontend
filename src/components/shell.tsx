@@ -27,6 +27,7 @@ import {
   BarChart3,
   BookText,
   ClipboardList,
+  DownloadCloud,
   MessagesSquare,
   PhoneCall,
   ScanLine,
@@ -65,6 +66,7 @@ const ICONS = {
   telemedicine: Video,
   documents: ScanLine,
   protocols: BookText,
+  exports: DownloadCloud,
   settings: Settings,
 } as const;
 

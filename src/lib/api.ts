@@ -633,6 +633,87 @@ export const putProtocol = (
   body: { title: string; content: string; active: boolean },
 ) => request<ClinicProtocol>(`/review/protocols/${topic}`, { clinicId, method: "PUT", body });
 
+// ---------------------------------------- M5/M11: controlled data exports
+// The full, unmasked export of a date range's patients (ADR-13). Guarded by a
+// re-proved password and phone code on request and on approval, a second
+// approver where the clinic requires one, and a one-time download. The browser
+// never calls these directly; the download streams through a route handler
+// because a file cannot come back through a server component.
+
+export type ExportStatus =
+  | "pending_approval"
+  | "approved"
+  | "ready"
+  | "downloaded"
+  | "rejected"
+  | "expired"
+  | "failed";
+export type ExportFormat = "csv" | "xlsx";
+export type ExportReason =
+  | "patient_request"
+  | "authority_request"
+  | "system_migration"
+  | "continuity_of_care"
+  | "internal_audit"
+  | "other";
+
+export interface DataExport {
+  id: string;
+  status: ExportStatus;
+  requested_by: string;
+  requested_by_name: string | null;
+  requested_at: string;
+  starts_on: string;
+  ends_on: string;
+  format: ExportFormat;
+  reason_code: ExportReason;
+  justification: string;
+  ticket_reference: string;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  generated_at: string | null;
+  row_count: number | null;
+  sha256: string | null;
+  expires_at: string | null;
+  downloaded_at: string | null;
+  mine: boolean;
+  can_decide: boolean;
+}
+
+export interface ExportRequest {
+  password: string;
+  code: string;
+  starts_on: string;
+  ends_on: string;
+  format: ExportFormat;
+  reason_code: ExportReason;
+  justification: string;
+  ticket_reference: string;
+}
+
+export const listExports = (
+  clinicId: string,
+  params?: { limit?: number; offset?: number },
+) => get<Page<DataExport>>("/review/exports", { clinicId, params });
+
+export const requestExport = (clinicId: string, body: ExportRequest) =>
+  request<DataExport>("/review/exports", { clinicId, method: "POST", body });
+
+export const approveExport = (
+  clinicId: string,
+  id: string,
+  body: { password: string; code: string },
+) => request<DataExport>(`/review/exports/${id}/approve`, { clinicId, method: "POST", body });
+
+export const rejectExport = (clinicId: string, id: string) =>
+  request<DataExport>(`/review/exports/${id}/reject`, { clinicId, method: "POST" });
+
+export const linkExport = (clinicId: string, id: string) =>
+  request<{ token: string; expires_at: string }>(`/review/exports/${id}/link`, {
+    clinicId,
+    method: "POST",
+  });
+
 // ----------------------------------------------------------------- the writes
 
 /**

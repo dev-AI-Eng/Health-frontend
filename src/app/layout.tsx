@@ -143,6 +143,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     icon: "protocols" as const,
                   },
                   {
+                    href: "/exports",
+                    label: t("nav.exports"),
+                    icon: "exports" as const,
+                  },
+                  {
                     href: "/settings",
                     label: t("nav.settings"),
                     icon: "settings" as const,
