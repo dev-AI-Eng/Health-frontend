@@ -10,7 +10,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { type ActionResult, attempt, optional } from "@/lib/action-result";
+import { type ActionResult, attempt, optional, worded } from "@/lib/action-result";
 import { ApiError, post, request, send } from "@/lib/api";
 import { SESSION_COOKIE_NAME } from "@/lib/constants";
 import { spanishOf } from "@/lib/errors";
@@ -45,10 +45,10 @@ async function keepCookie(response: Response): Promise<void> {
   }
 }
 
-function refused(error: unknown): { ok: false; message: string } {
+function refused(error: unknown): Promise<{ ok: false; message: string }> {
   // The status and not the body: this log must never hold what somebody typed.
   console.error(`[auth] ${error instanceof ApiError ? error.message : String(error)}`);
-  return { ok: false, message: spanishOf(error) };
+  return worded({ ok: false, message: spanishOf(error) });
 }
 
 export async function signIn(form: FormData): Promise<ActionResult> {

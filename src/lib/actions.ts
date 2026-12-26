@@ -10,9 +10,7 @@
  * Every action returns a result rather than throwing; see `attempt`.
  */
 
-import { revalidatePath } from "next/cache";
-
-import { type ActionResult, attempt, optional, required } from "@/lib/action-result";
+import { type ActionResult, attempt, done, instant, optional, required } from "@/lib/action-result";
 import {
   type Appointment,
   bookAppointment,
@@ -43,22 +41,6 @@ import {
 } from "@/lib/api-panel";
 
 type Refused = { ok: false; message: string; requestId?: string };
-
-/** The change shows on every screen: the list, the badge, the overview. */
-function done(message: string): { ok: true; message: string } {
-  revalidatePath("/", "layout");
-  return { ok: true, message };
-}
-
-/**
- * The date and the time of a form as an instant with Colombia's offset.
- *
- * The form collects what a receptionist reads off the wall clock, and the offset is added
- * here rather than in the browser, because a laptop set to another zone would otherwise book
- * the wrong hour. Colombia is UTC-5 all year.
- */
-const instant = (form: FormData): string =>
-  `${required(form, "date", "la fecha")}T${required(form, "time", "la hora")}:00-05:00`;
 
 const minutes = (form: FormData): number => Number(required(form, "duration_minutes", "la duración"));
 

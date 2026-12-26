@@ -2,13 +2,14 @@
 
 /** What only the clinic's administration does. The API refuses anybody else on its own account. */
 
-import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
-import { type ActionResult, attempt, optional, required } from "@/lib/action-result";
+import { type ActionResult, attempt, done, optional, required } from "@/lib/action-result";
 import {
   approveExport,
   changeUser,
+  deleteDocument,
+  deletePatient,
   type Invitation,
   inviteUser,
   linkExport,
@@ -23,11 +24,6 @@ type Refused = { ok: false; message: string; requestId?: string };
 export type InvitationResult =
   | { ok: true; message: string; name: string; link: string; expiresAt: string }
   | Refused;
-
-function done(message: string): { ok: true; message: string } {
-  revalidatePath("/", "layout");
-  return { ok: true, message };
-}
 
 /** The link to activate an account. The secret goes after the `#`, which no server receives. */
 async function invitation({ user, activation_token, activation_expires_at }: Invitation): Promise<InvitationResult> {
@@ -100,6 +96,30 @@ export async function saveProtocol(form: FormData): Promise<ActionResult> {
       active: form.get("active") !== null,
     });
     return done("Protocolo guardado.");
+  });
+}
+
+/** Not `done`: the page this was asked on no longer exists. */
+export async function erasePatient(form: FormData): Promise<ActionResult> {
+  return attempt("No se pudo eliminar al paciente.", async ({ clinic }) => {
+    await deletePatient(
+      clinic.id,
+      required(form, "patient_id", "el paciente"),
+      required(form, "reason", "el motivo"),
+      required(form, "scans", "qué hacer con los documentos escaneados") === "erase",
+    );
+    return { ok: true, message: "Paciente eliminado.", to: "/patients" };
+  });
+}
+
+export async function eraseDocument(form: FormData): Promise<ActionResult> {
+  return attempt("No se pudo eliminar el documento.", async ({ clinic }) => {
+    await deleteDocument(
+      clinic.id,
+      required(form, "document_id", "el documento"),
+      required(form, "reason", "el motivo"),
+    );
+    return { ...done("Documento eliminado."), to: "/documents" };
   });
 }
 

@@ -5,6 +5,9 @@ import { PATH_HEADER, SESSION_COOKIE_NAME } from "@/lib/constants";
 /** The pages anybody may open. Everything else needs a session. */
 const PUBLIC = new Set(["/", "/contacto", "/sign-in", "/activate"]);
 
+/** A patient opens the link of their consultation, and has no account here. */
+const JOIN = "/telemedicine/join/";
+
 /**
  * Runs before every page.
  *
@@ -18,7 +21,7 @@ export function proxy(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
   const page = !pathname.startsWith("/api/");
 
-  if (page && !PUBLIC.has(pathname) && !request.cookies.has(SESSION_COOKIE_NAME)) {
+  if (page && !PUBLIC.has(pathname) && !pathname.startsWith(JOIN) && !request.cookies.has(SESSION_COOKIE_NAME)) {
     const signIn = new URL("/sign-in", request.url);
     signIn.searchParams.set("next", pathname + search);
     return NextResponse.redirect(signIn);

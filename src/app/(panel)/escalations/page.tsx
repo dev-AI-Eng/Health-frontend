@@ -96,6 +96,12 @@ export default async function EscalationsPage({
                         </span>
                       </div>
                       <p className="mt-1.5 text-sm">{item.detail_es}</p>
+                      {item.patient_reply ? (
+                        <figure className="bg-muted/50 mt-3 rounded-md px-3 py-2 text-sm">
+                          <figcaption className="text-muted-foreground text-xs">{t("case.reply")}</figcaption>
+                          <blockquote className="mt-1 break-words whitespace-pre-wrap">{item.patient_reply}</blockquote>
+                        </figure>
+                      ) : null}
                     </div>
 
                     <div className="grid gap-4 border-t pt-4 text-sm md:grid-cols-2">

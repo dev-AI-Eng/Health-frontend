@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { addConsent, correctContact, removeConsent } from "@/lib/actions";
+import { erasePatient } from "@/lib/actions-admin";
 import { getPatient } from "@/lib/api-import";
 import { inWords, word } from "@/lib/change";
 import { translator } from "@/lib/i18n";
@@ -230,6 +231,33 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
           )}
         </CardContent>
       </Card>
+
+      {isAdmin(result.session) ? (
+        <div className="mt-6 flex justify-end">
+          <FormDialog
+            action={erasePatient}
+            fields={fields}
+            label={t("patient.delete")}
+            title={t("patient.deleteTitle")}
+            description={`${name}. ${t("patient.deleteHint")}`}
+            submit={t("patient.delete")}
+            cancel={t("common.keep")}
+            destructive
+          >
+            <SelectField
+              label={t("patient.deleteReason")}
+              name="reason"
+              options={choices("patient.reason", ["suppression_request", "duplicate", "registered_by_mistake", "retention_expired"])}
+            />
+            <SelectField
+              label={t("patient.scans")}
+              hint={t("patient.scansHint")}
+              name="scans"
+              options={choices("patient.scans", ["keep", "erase"])}
+            />
+          </FormDialog>
+        </div>
+      ) : null}
     </div>
   );
 }

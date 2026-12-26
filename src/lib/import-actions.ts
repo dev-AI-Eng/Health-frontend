@@ -18,6 +18,7 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 
+import { worded } from "@/lib/action-result";
 import { ApiError } from "@/lib/api";
 import {
   answerStructureQuestion,
@@ -184,7 +185,9 @@ export async function commit(form: FormData): Promise<ImportResult<ImportCommit>
     revalidatePath("/patients");
     revalidatePath("/appointments");
     revalidatePath("/overview");
-    return { ok: true, data: committed, message: committed.message };
+    // The page shows the summary too, not only the pop-up.
+    const data = await worded(committed);
+    return { ok: true, data, message: data.message };
   } catch (error) {
     return failure<ImportCommit>(error, "generic");
   }

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { TextField } from "@/components/fields";
 import { FilterPanel } from "@/components/filter-panel";
+import { type Action, SubmitButton, useAction } from "@/components/forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -122,6 +123,41 @@ export function PatientChosen({ patient, children }: { patient: ChosenPatient; c
       </div>
       {children}
     </div>
+  );
+}
+
+/** A form about one patient: who, by searching, and then the rest of it. */
+export function PatientForm({
+  action,
+  submit,
+  locale,
+  children,
+}: {
+  action: Action;
+  submit: string;
+  locale: Locale;
+  children?: ReactNode;
+}) {
+  const t = translator(locale);
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const { pending, onSubmit } = useAction(action, () => setPatient(null));
+  if (!patient) return <PatientSearch locale={locale} onPick={setPatient} />;
+  return (
+    <form onSubmit={onSubmit} className="grid gap-4">
+      <PatientChosen patient={patient}>
+        <span className="flex flex-wrap items-center gap-3">
+          <Link href={`/patients/${patient.id}`} target="_blank" className="text-primary text-sm hover:underline">
+            {t("modules.openRecord")}
+          </Link>
+          <Button type="button" variant="link" size="sm" disabled={pending} onClick={() => setPatient(null)}>
+            {t("book.changePatient")}
+          </Button>
+        </span>
+      </PatientChosen>
+      <input type="hidden" name="patient_id" value={patient.id} />
+      {children}
+      <SubmitButton pending={pending} label={submit} className="justify-self-start" />
+    </form>
   );
 }
 

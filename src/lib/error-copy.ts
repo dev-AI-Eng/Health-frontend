@@ -107,6 +107,10 @@ const KNOWN: Record<string, string> = {
     "The patient's phone cannot be cleared: enter the new number.",
   "Elija un paciente de la lista o escriba su número, uno de los dos.":
     "Choose a patient from the list or enter their number — one of the two.",
+  "El paciente tiene una cita vigente. Cancélela primero y vuelva a intentarlo.":
+    "The patient has an upcoming appointment. Cancel it first and try again.",
+  "El paciente tiene una cirugía programada. Cancélela primero y vuelva a intentarlo.":
+    "The patient has a scheduled surgery. Cancel it first and try again.",
   // patient self-service
   "Esa cita no está a su nombre. Si necesita cambiarla, llame a la clínica.":
     "That appointment is not in your name. If you need to change it, call the clinic.",
@@ -126,6 +130,42 @@ const KNOWN: Record<string, string> = {
     "This link was already used or has expired. Request a new one from the list.",
   "Su acceso tenía menos de tres días cuando se hizo esta solicitud. Debe aprobarla otra persona de la administración, o pedirse de nuevo más adelante.":
     "Your access was less than three days old when this request was made. It must be approved by someone else in administration, or requested again later.",
+  // documents
+  "No existe ese documento.": "That document does not exist.",
+  "No hay un motor de OCR configurado.": "No reading provider is configured.",
+  "El motor de OCR no pudo leer el documento. Intente de nuevo más tarde.":
+    "The reading provider could not read the document. Try again later.",
+  "El archivo debe ser una imagen (JPG, PNG o WebP) o un PDF.": "The file must be an image (JPG, PNG or WebP) or a PDF.",
+  "El archivo supera el tamaño permitido.": "The file is larger than allowed.",
+  "Confirme que el paciente autorizó el tratamiento de sus datos sensibles.":
+    "Confirm that the patient authorized the processing of their sensitive data.",
+  "El paciente no tiene una autorización vigente para el tratamiento de datos sensibles. Regístrela en su ficha.":
+    "The patient has no live authorization for sensitive data. Add it to their record.",
+  // surgery
+  "Ese quirófano, anestesiólogo o cirujano ya está ocupado en ese horario.":
+    "That room, anaesthesiologist or surgeon is already busy at that time.",
+  "Ningún anestesiólogo del equipo está libre en ese horario.": "No anaesthesiologist on the team is free at that time.",
+  "Entre las 7:00 p. m. y las 6:00 a. m. solo puede empezar una emergencia. Elija otro horario.":
+    "Between 7:00 pm and 6:00 am only an emergency can start. Choose another time.",
+  "Falta la aprobación de: cirujano.": "The surgeon's approval is missing.",
+  "Falta la aprobación de: anestesiólogo.": "The anaesthesiologist's approval is missing.",
+  "Falta la aprobación de: cirujano, anestesiólogo.": "The surgeon's and the anaesthesiologist's approvals are missing.",
+  "La lista de insumos no está completa.": "The supplies list is not complete.",
+  "La lista de insumos ya está cerrada.": "The supplies list is closed.",
+  "Ya hay un quirófano con ese nombre.": "There is already a room with that name.",
+  "Ese quirófano no existe o está cerrado.": "That room does not exist or is closed.",
+  "Esa cirugía todavía no ha empezado.": "That surgery has not started yet.",
+  "Esa hora ya pasó. Elija otra.": "That time has passed. Choose another.",
+  // wellness
+  "Solo un chequeo aún no enviado puede cancelarse.": "Only a check-in not yet sent can be cancelled.",
+  "El paciente no tiene una autorización vigente para chequeos de bienestar por WhatsApp. Regístrela en su ficha.":
+    "The patient has no live authorization for wellness check-ins on WhatsApp. Add it to their record.",
+  // telemedicine
+  "El paciente no tiene una autorización vigente para telemedicina. Regístrela en su ficha.":
+    "The patient has no live authorization for telemedicine. Add it to their record.",
+  "Solo una cita confirmada puede tener sesión de telemedicina.": "Only a confirmed appointment can have a telemedicine session.",
+  "No existe esa sesión de telemedicina.": "That telemedicine session does not exist.",
+  "El enlace no está activo en este momento.": "The link is not active right now.",
   // onboarding
   "Esa importación no existe.": "That import does not exist.",
   "Esta importación ya se completó.": "This import is already complete.",
@@ -141,6 +181,10 @@ const KNOWN: Record<string, string> = {
 /** The interpolated messages, matched by shape and re-emitted with the value kept. */
 const PREFIX: ReadonlyArray<{ re: RegExp; en: (m: RegExpMatchArray) => string }> = [
   { re: /^El rango de fechas no puede superar (.+) días\.$/, en: (m) => `The date range cannot exceed ${m[1]} days.` },
+  {
+    re: /^Ya hay un chequeo de bienestar para este paciente dentro de (.+) días\./,
+    en: (m) => `This patient already has a check-in within ${m[1]} days. Wait, or cancel the existing one.`,
+  },
   { re: /^Ese día es festivo: (.+)\.$/, en: (m) => `That day is a public holiday: ${m[1]}.` },
   { re: /^No hay una hoja llamada «(.+)»\.$/, en: (m) => `There is no sheet called «${m[1]}».` },
 ];

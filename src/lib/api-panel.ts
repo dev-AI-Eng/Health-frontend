@@ -13,6 +13,7 @@ import {
   type Patient,
   post,
   request,
+  send,
 } from "@/lib/api";
 import type { Consent } from "@/lib/api-import";
 import type { Role } from "@/lib/session";
@@ -86,6 +87,13 @@ export const revealContact = (clinicId: string, patientId: string, escalationId?
 /** Only what is sent changes; null clears a field. */
 export const correctPatient = (clinicId: string, patientId: string, body: Record<string, string | null>) =>
   request<Patient>(`/review/patients/${patientId}`, { method: "PATCH", clinicId, body });
+
+export const deletePatient = (clinicId: string, patientId: string, reason: string, eraseScans: boolean) =>
+  request<void>(`/review/patients/${patientId}`, {
+    method: "DELETE",
+    clinicId,
+    params: { reason, erase_scans: String(eraseScans) },
+  });
 
 export const recordConsent = (
   clinicId: string,
@@ -254,7 +262,7 @@ export const linkExport = (clinicId: string, id: string) =>
   post<{ token: string; expires_at: string }>(`/review/exports/${id}/link`, { clinicId });
 
 // ---------------------------------------------------- modules (M6-M10)
-// Read-only views over the clinical modules, all administrator-only on the API.
+// The clinical modules, all administrator-only on the API.
 
 // Surgery (M6)
 export type SurgeryStatus = "requested" | "scheduled" | "confirmed" | "completed" | "cancelled";
@@ -266,11 +274,20 @@ export interface Surgery {
   priority: SurgeryPriority;
   specialty: string;
   patient_name: string;
+  surgeon_id: string;
   surgeon_name: string;
   room_name: string | null;
   anesthesiologist_id: string | null;
+  anesthesiologist_name: string | null;
   starts_at: string | null;
   ends_at: string | null;
+}
+
+export type ApprovalRole = "surgeon" | "anesthesiologist";
+
+export interface SurgeryDetail extends Surgery {
+  supplies: { item: string; checked: boolean }[];
+  approvals: { role: ApprovalRole; approver_name: string; approved_at: string }[];
 }
 
 export interface OperatingRoom {
@@ -294,6 +311,35 @@ export const listOperatingRooms = (clinicId: string) =>
 export const listAnesthesiologists = (clinicId: string) =>
   get<Anesthesiologist[]>("/surgical/anesthesiologists", { clinicId });
 
+/** With a room and a time, newest first; what still waits for one is the waitlist. */
+export const listSurgeries = (clinicId: string) => get<Surgery[]>("/surgical/surgeries", { clinicId });
+
+export const getSurgery = (clinicId: string, id: string) =>
+  get<SurgeryDetail>(`/surgical/surgeries/${encodeURIComponent(id)}`, { clinicId });
+
+export const requestSurgery = (
+  clinicId: string,
+  body: { patient_id: string; surgeon_id: string; specialty: string; priority: string; supplies: string[] },
+) => post<Surgery>("/surgical/surgeries", { clinicId, body });
+
+/** `step` is the last part of the route: schedule, approvals, checklist, confirm, complete, cancel. */
+export const changeSurgery = (clinicId: string, id: string, step: string, body?: Record<string, unknown>) =>
+  post<Surgery>(`/surgical/surgeries/${encodeURIComponent(id)}/${step}`, { clinicId, body });
+
+export const saveOperatingRoom = (clinicId: string, id: string | undefined, body: { name: string; active: boolean }) =>
+  request<OperatingRoom>(id ? `/surgical/rooms/${encodeURIComponent(id)}` : "/surgical/rooms", {
+    method: id ? "PUT" : "POST",
+    clinicId,
+    body,
+  });
+
+export const setAnesthesiologist = (clinicId: string, doctorId: string, active: boolean) =>
+  request<void>(`/surgical/anesthesiologists/${encodeURIComponent(doctorId)}`, {
+    method: "PUT",
+    clinicId,
+    body: { active },
+  });
+
 // Wellness (M7)
 export type WellnessStatus = "scheduled" | "sent" | "replied" | "cancelled";
 
@@ -308,6 +354,12 @@ export interface WellnessCheckin {
 
 export const listCheckins = (clinicId: string) =>
   get<WellnessCheckin[]>("/wellness/checkins", { clinicId });
+
+export const scheduleCheckin = (clinicId: string, body: { patient_id: string; scheduled_for: string }) =>
+  post<WellnessCheckin>("/wellness/checkins", { clinicId, body });
+
+export const cancelCheckin = (clinicId: string, id: string) =>
+  post<WellnessCheckin>(`/wellness/checkins/${encodeURIComponent(id)}/cancel`, { clinicId });
 
 // Telemedicine (M9)
 export type TelemedicineStatus = "scheduled" | "joined" | "completed";
@@ -331,6 +383,20 @@ export interface TelemedicineSession {
 export const listTelemedicineSessions = (clinicId: string) =>
   get<TelemedicineSession[]>("/telemedicine/sessions", { clinicId });
 
+export const createTelemedicineSession = (clinicId: string, appointmentId: string) =>
+  post<TelemedicineSession>("/telemedicine/sessions", { clinicId, body: { appointment_id: appointmentId } });
+
+export const completeTelemedicineSession = (clinicId: string, id: string) =>
+  post<TelemedicineSession>(`/telemedicine/sessions/${encodeURIComponent(id)}/complete`, { clinicId });
+
+/** Where a join link leads. Public: the token is the authority, so there is no clinic in session. */
+export async function joinTelemedicine(clinicId: string, token: string): Promise<string | null> {
+  const answer = await send(`/telemedicine/join/${encodeURIComponent(clinicId)}/${encodeURIComponent(token)}`, {
+    redirect: "manual",
+  });
+  return answer.headers.get("location");
+}
+
 // Documents (M8)
 export type DocumentKind = "typed" | "handwritten";
 export type DocumentStatus = "uploaded" | "extracted" | "linked";
@@ -351,6 +417,38 @@ export interface ClinicDocument {
 
 export const listDocuments = (clinicId: string) =>
   get<ClinicDocument[]>("/documents", { clinicId });
+
+export const getDocument = (clinicId: string, id: string) =>
+  get<ClinicDocument>(`/documents/${encodeURIComponent(id)}`, { clinicId });
+
+export interface DocumentMatch {
+  patient_id: string;
+  given_names: string;
+  family_names: string;
+  document_number_masked: string;
+}
+
+export const listMatches = (clinicId: string, id: string) =>
+  get<DocumentMatch[]>(`/documents/${encodeURIComponent(id)}/matches`, { clinicId });
+
+export const uploadDocument = (clinicId: string, body: FormData) =>
+  post<ClinicDocument>("/documents", { clinicId, body, timeoutMs: 120_000 });
+
+/** A vision model reads the page, which can take over a minute. */
+export const readDocument = (clinicId: string, id: string) =>
+  post<ClinicDocument>(`/documents/${encodeURIComponent(id)}/ocr`, { clinicId, timeoutMs: 150_000 });
+
+export const linkDocument = (clinicId: string, id: string, patientId: string) =>
+  post<ClinicDocument>(`/documents/${encodeURIComponent(id)}/link`, { clinicId, body: { patient_id: patientId } });
+
+export const indexDocument = (
+  clinicId: string,
+  id: string,
+  body: { document_date: string | null; document_type: string | null },
+) => post<ClinicDocument>(`/documents/${encodeURIComponent(id)}/index`, { clinicId, body });
+
+export const deleteDocument = (clinicId: string, id: string, reason: string) =>
+  request<void>(`/documents/${id}`, { method: "DELETE", clinicId, params: { reason } });
 
 // Protocol knowledge base (M10)
 export type ProtocolTopic = "confirmation";

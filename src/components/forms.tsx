@@ -18,8 +18,9 @@
  * them.
  */
 
+import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, Square } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,7 @@ export function report(result: ActionResult) {
 /** Submit a form to an action, keeping what was typed when the answer is no. */
 export function useAction(action: Action, done?: () => void) {
   const [pending, start] = useTransition();
+  const router = useRouter();
   return {
     pending,
     // Not the form's `action`: React empties the fields after one of those, refused or not.
@@ -65,7 +67,9 @@ export function useAction(action: Action, done?: () => void) {
       start(async () => {
         const result = await action(form);
         report(result);
-        if (result.ok) done?.();
+        if (!result.ok) return;
+        done?.();
+        if (result.to) router.push(result.to);
       });
     },
   };
@@ -90,6 +94,37 @@ export function SubmitButton({
       {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
       {label}
     </Button>
+  );
+}
+
+/** One click, one action, for what is undone by clicking again. `pressed` makes it a switch. */
+export function ActionButton({
+  action,
+  fields,
+  label,
+  pressed,
+}: {
+  action: Action;
+  fields: Record<string, string>;
+  label: string;
+  pressed?: boolean;
+}) {
+  const { pending, onSubmit } = useAction(action);
+  return (
+    <form onSubmit={onSubmit}>
+      {Object.entries(fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <Button type="submit" size="sm" variant={pressed ? "default" : "outline"} disabled={pending} aria-pressed={pressed}>
+        {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+        {pending || pressed === undefined ? null : pressed ? (
+          <Check className="size-3.5" aria-hidden />
+        ) : (
+          <Square className="size-3.5" aria-hidden />
+        )}
+        {label}
+      </Button>
+    </form>
   );
 }
 

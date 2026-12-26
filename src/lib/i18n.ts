@@ -35,6 +35,7 @@
 
 import { ADMIN_COPY } from "./copy/admin.ts";
 import { AGENDA_COPY } from "./copy/agenda.ts";
+import { MODULES_COPY } from "./copy/modules.ts";
 import { PEOPLE_COPY } from "./copy/people.ts";
 import { PUBLIC_COPY } from "./copy/public.ts";
 
@@ -62,6 +63,7 @@ export const COPY = {
   ...AGENDA_COPY,
   ...PEOPLE_COPY,
   ...ADMIN_COPY,
+  ...MODULES_COPY,
 
   // -------------------------------------------------------------- navigation
   "nav.overview": ["Resumen", "Overview"],
@@ -243,6 +245,7 @@ export const COPY = {
   ],
   "reason.no_response": ["No respondió a los mensajes", "Did not reply to the messages"],
   "reason.no_valid_answer": ["No eligió ninguna opción", "Did not choose any option"],
+  "reason.wellness_reply": ["Respondió al chequeo de bienestar", "Replied to the wellness check-in"],
 
   // --------------------------------------------------- the shell and session
   "shell.clinic": ["Clínica", "Clinic"],
@@ -459,8 +462,8 @@ export const COPY = {
   // Surgery (M6)
   "surgical.title": ["Cirugías", "Surgery"],
   "surgical.subtitle": [
-    "La lista de espera quirúrgica y los recursos del quirófano. De solo lectura.",
-    "The surgical waitlist and the operating-room resources. Read-only.",
+    "La lista de espera, las cirugías programadas, los quirófanos y el equipo de anestesiología.",
+    "The waitlist, the scheduled surgeries, the operating rooms and the anaesthesiology team.",
   ],
   "surgical.colPatient": ["Paciente", "Patient"],
   "surgical.colSpecialty": ["Especialidad", "Specialty"],
@@ -478,15 +481,15 @@ export const COPY = {
   "surgical.priority.urgent": ["Urgente", "Urgent"],
   "surgical.priority.routine": ["Rutina", "Routine"],
   "surgical.rooms": ["Quirófanos", "Operating rooms"],
-  "surgical.anesthesiologists": ["Anestesiólogos", "Anesthesiologists"],
+  "surgical.anesthesiologists": ["Anestesiólogos", "Anaesthesiologists"],
   "surgical.inactive": ["inactivo", "inactive"],
   "surgical.none": ["No hay cirugías en la lista de espera.", "No surgeries on the waitlist."],
 
   // Wellness (M7)
   "wellness.title": ["Bienestar", "Wellness"],
   "wellness.subtitle": [
-    "Los chequeos de bienestar programados y su estado. De solo lectura.",
-    "The scheduled wellness check-ins and their status. Read-only.",
+    "Mensajes de WhatsApp programados que preguntan al paciente cómo sigue. Lo que responda llega a Pendientes.",
+    "Scheduled WhatsApp messages that ask patients how they are doing. Their replies arrive in Pending.",
   ],
   "wellness.colPatient": ["Paciente", "Patient"],
   "wellness.colStatus": ["Estado", "Status"],
@@ -502,14 +505,12 @@ export const COPY = {
   // Telemedicine (M9)
   "telemedicine.title": ["Teleconsulta", "Telemedicine"],
   "telemedicine.subtitle": [
-    "Las sesiones de teleconsulta ligadas a citas confirmadas. De solo lectura.",
-    "The telemedicine sessions tied to confirmed appointments. Read-only.",
+    "Cree la sesión de una cita confirmada y entregue a cada quien su enlace.",
+    "Create the session of a confirmed appointment and give each person their link.",
   ],
   "telemedicine.colPatient": ["Paciente", "Patient"],
   "telemedicine.colStatus": ["Estado", "Status"],
-  "telemedicine.colProvider": ["Proveedor", "Provider"],
   "telemedicine.colWindow": ["Ventana", "Window"],
-  "telemedicine.colCreated": ["Creada", "Created"],
   "telemedicine.status.scheduled": ["Programada", "Scheduled"],
   "telemedicine.status.joined": ["En curso", "Joined"],
   "telemedicine.status.completed": ["Completada", "Completed"],
@@ -518,8 +519,8 @@ export const COPY = {
   // Documents (M8)
   "documents.title": ["Documentos", "Documents"],
   "documents.subtitle": [
-    "Los registros históricos escaneados, cifrados como una cédula. De solo lectura.",
-    "The scanned historical records, encrypted to the same standard as a national ID. Read-only.",
+    "Los registros históricos escaneados, cifrados como una cédula.",
+    "The scanned historical records, encrypted to the same standard as a national ID.",
   ],
   "documents.colFile": ["Archivo", "File"],
   "documents.colKind": ["Tipo", "Kind"],
@@ -534,6 +535,18 @@ export const COPY = {
   "documents.status.linked": ["Vinculado", "Linked"],
   "documents.unlinked": ["Sin vincular", "Unlinked"],
   "documents.none": ["No hay documentos.", "No documents."],
+  "documents.delete": ["Eliminar", "Delete"],
+  "documents.deleteTitle": ["¿Eliminar este documento?", "Delete this document?"],
+  "documents.deleteHint": [
+    "No se puede deshacer. Un registro clínico tiene un plazo legal de conservación: confírmelo antes de eliminarlo. El motivo queda en la bitácora.",
+    "This cannot be undone. A clinical record has a legal retention period: check it before deleting. The reason stays in the audit log.",
+  ],
+  "documents.deleteConfirm": ["Eliminar documento", "Delete document"],
+  "documents.deleteReason": ["Motivo", "Reason"],
+  "documents.reason.uploaded_by_mistake": ["Subido por error", "Uploaded by mistake"],
+  "documents.reason.duplicate": ["Duplicado", "Duplicate"],
+  "documents.reason.retention_expired": ["Venció el plazo de conservación", "Retention period expired"],
+  "documents.reason.suppression_request": ["El paciente pidió la supresión", "The patient asked for erasure"],
 
   // Protocols (M10)
   "protocols.title": ["Protocolos de la clínica", "Clinic protocols"],

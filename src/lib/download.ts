@@ -1,6 +1,7 @@
 import "server-only";
 
 import { ApiError, type Call, requestLocale, send } from "@/lib/api";
+import { genericMessage } from "@/lib/error-copy";
 import { currentSession } from "@/lib/session";
 
 /**
@@ -13,7 +14,7 @@ export async function download(path: string, params: Call["params"]): Promise<Re
     new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   try {
     const session = await currentSession();
-    if (!session) return say("Su sesión terminó. Ingrese de nuevo.", 401);
+    if (!session) return say(genericMessage(401, await requestLocale()), 401);
     // The file is built in the dashboard's language; the API labels it accordingly.
     const file = await send(path, {
       clinicId: session.clinic.id,

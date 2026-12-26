@@ -143,6 +143,7 @@ export const AGENDA_COPY = {
   "case.origin.daily_check": ["Lo creó la revisión automática", "Created by the automatic check"],
   "case.origin.patient": ["Lo pidió el paciente", "Asked for by the patient"],
   "case.toAgenda": ["Reprogramar o cancelar", "Reschedule or cancel"],
+  "case.reply": ["Mensaje del paciente", "The patient's message"],
   "case.note": ["Qué se hizo", "What was done"],
   "case.noteHint": ["Queda en el caso con su nombre y la hora.", "It stays on the case with your name and the time."],
   "case.resolvedBy": ["Resuelto por", "Resolved by"],

@@ -150,6 +150,8 @@ export interface Call {
   /** Overrides `TIMEOUT_MS` for a call that is legitimately slower. */
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** Hands a redirect back instead of following it. */
+  redirect?: "manual";
 }
 
 /**
@@ -160,7 +162,7 @@ export interface Call {
  */
 export async function send(
   path: string,
-  { method = "GET", clinicId, params, body, timeoutMs = TIMEOUT_MS, signal }: Call = {},
+  { method = "GET", clinicId, params, body, timeoutMs = TIMEOUT_MS, signal, redirect }: Call = {},
 ): Promise<Response> {
   const url = new URL(path, API_BASE);
   if (clinicId) url.searchParams.set("clinic_id", clinicId);
@@ -177,6 +179,7 @@ export async function send(
       // The data changes as imports run and as staff book, so a cached
       // response would show a receptionist a stale clinic.
       cache: "no-store",
+      redirect,
       signal: signal ?? AbortSignal.timeout(timeoutMs),
       headers: {
         Accept: "application/json",
@@ -198,7 +201,7 @@ export async function send(
     );
   }
 
-  if (!response.ok) {
+  if (!response.ok && !(redirect && response.status === 302)) {
     // The API answers errors as {detail, request_id}; fall back to the status
     // when it answered with something else entirely (a proxy, a crash).
     let detail: unknown = response.statusText;
@@ -430,6 +433,8 @@ export interface Escalation {
   status: "open" | "resolved";
   detail_es: string;
   context: Record<string, unknown>;
+  /** What the patient answered to a wellness check-in. Null on every other case. */
+  patient_reply: string | null;
   created_at: string;
   resolved_at: string | null;
   resolution_note: string | null;
