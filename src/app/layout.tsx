@@ -106,8 +106,31 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               label: t("nav.conversation"),
               icon: "conversation" as const,
             },
+            // The module screens name patients, so they are offered to an
+            // administrator and refuse on their own account too. Each page
+            // checks the role itself: a hidden link is not a permission check.
             ...(role === "admin"
               ? [
+                  {
+                    href: "/surgical",
+                    label: t("nav.surgical"),
+                    icon: "surgical" as const,
+                  },
+                  {
+                    href: "/wellness",
+                    label: t("nav.wellness"),
+                    icon: "wellness" as const,
+                  },
+                  {
+                    href: "/telemedicine",
+                    label: t("nav.telemedicine"),
+                    icon: "telemedicine" as const,
+                  },
+                  {
+                    href: "/documents",
+                    label: t("nav.documents"),
+                    icon: "documents" as const,
+                  },
                   {
                     href: "/handsets",
                     label: t("nav.handsets"),

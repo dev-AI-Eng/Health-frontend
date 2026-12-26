@@ -7,10 +7,11 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AlertTriangle, EyeOff, Inbox, ShieldCheck } from "lucide-react";
+import { AlertTriangle, EyeOff, Inbox, Lock, ShieldCheck } from "lucide-react";
 import { cn } from "cn";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { type Locale, translator } from "@/lib/i18n";
 
@@ -131,6 +132,35 @@ export function ApiFailure({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * The screen a receptionist meets when it is an administrator's.
+ *
+ * A screen that names several patients is offered only to an administrator, and
+ * refuses on its own account rather than relying on a hidden nav link. Shown
+ * with an explanation and a way in, not a blank page. The same block as the
+ * audit and shared-phones screens, once, so a new admin screen cannot forget
+ * the explanation half of it.
+ */
+export function AdminOnly({ title, locale }: { title: string; locale: Locale }) {
+  const t = translator(locale);
+  return (
+    <div className="mx-auto max-w-lg">
+      <PageHeading title={title} />
+      <Card>
+        <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
+          <span className="bg-muted text-muted-foreground grid size-11 place-items-center rounded-full">
+            <Lock className="size-5" />
+          </span>
+          <p className="text-muted-foreground max-w-sm text-sm">{t("common.adminOnly")}</p>
+          <Button asChild>
+            <Link href="/sign-in">{t("auth.signIn")}</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 

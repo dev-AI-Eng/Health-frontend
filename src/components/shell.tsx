@@ -18,6 +18,7 @@ import { useState, useTransition } from "react";
 import {
   CalendarDays,
   FileCheck2,
+  HeartPulse,
   Inbox,
   LayoutDashboard,
   Loader2,
@@ -27,10 +28,13 @@ import {
   ClipboardList,
   MessagesSquare,
   PhoneCall,
+  ScanLine,
+  Scissors,
   Stethoscope,
   Sun,
   Upload,
   Users,
+  Video,
 } from "lucide-react";
 import { cn } from "cn";
 import { toast } from "sonner";
@@ -54,6 +58,10 @@ const ICONS = {
   conversation: MessagesSquare,
   reports: BarChart3,
   followUp: ClipboardList,
+  surgical: Scissors,
+  wellness: HeartPulse,
+  telemedicine: Video,
+  documents: ScanLine,
 } as const;
 
 /**

@@ -872,6 +872,98 @@ const COPY = {
   "roi.value": ["Valor generado", "Value generated"],
   "roi.cost": ["Costo en el rango", "Cost in range"],
   "roi.roi_pct": ["ROI", "ROI"],
+
+  // ---------------------------------------------- M11: admin-only screens
+  "common.adminOnly": [
+    "Esta pantalla nombra pacientes, así que requiere una sesión de administrador.",
+    "This screen names patients, so it requires an administrator session.",
+  ],
+
+  // --- M6: surgical scheduling
+  "nav.surgical": ["Cirugías", "Surgeries"],
+  "surgical.title": ["Cirugías", "Surgeries"],
+  "surgical.subtitle": [
+    "La lista de espera por prioridad y luego por orden de llegada, los quirófanos y el equipo de anestesia. Las confirmaciones, los conflictos de recurso y el turno nocturno se controlan en el motor, no aquí.",
+    "The waitlist by priority then arrival, the operating rooms and the anaesthesia roster. Confirmations, resource conflicts and the night shift are enforced in the engine, not here.",
+  ],
+  "surgical.waitlist": ["Lista de espera", "Waitlist"],
+  "surgical.empty": ["No hay cirugías solicitadas.", "No surgeries requested."],
+  "surgical.col.patient": ["Paciente", "Patient"],
+  "surgical.col.surgeon": ["Cirujano", "Surgeon"],
+  "surgical.col.specialty": ["Especialidad", "Specialty"],
+  "surgical.col.priority": ["Prioridad", "Priority"],
+  "surgical.col.status": ["Estado", "Status"],
+  "surgical.col.room": ["Quirófano", "Room"],
+  "surgical.col.when": ["Cuándo", "When"],
+  "surgical.rooms": ["Quirófanos", "Operating rooms"],
+  "surgical.roster": ["Anestesiólogos", "Anaesthesiologists"],
+  "surgical.noRooms": ["No hay quirófanos registrados.", "No operating rooms registered."],
+  "surgical.noRoster": ["No hay anestesiólogos en el equipo.", "No anaesthesiologists on the roster."],
+  "surgical.status.requested": ["solicitada", "requested"],
+  "surgical.status.scheduled": ["programada", "scheduled"],
+  "surgical.status.confirmed": ["confirmada", "confirmed"],
+  "surgical.status.completed": ["completada", "completed"],
+  "surgical.status.cancelled": ["cancelada", "cancelled"],
+  "surgical.priority.emergency": ["emergencia", "emergency"],
+  "surgical.priority.urgent": ["urgente", "urgent"],
+  "surgical.priority.routine": ["rutinaria", "routine"],
+
+  // --- M7: wellness check-ins
+  "nav.wellness": ["Bienestar", "Wellness"],
+  "wellness.title": ["Chequeos de bienestar", "Wellness check-ins"],
+  "wellness.subtitle": [
+    "Chequeos enviados como plantillas aprobadas. La respuesta de un paciente llega a Pendientes; aquí se ve el estado de cada chequeo, no su respuesta.",
+    "Check-ins sent as approved templates. A patient's reply lands in Pending; this shows each check-in's status, not its reply.",
+  ],
+  "wellness.empty": ["No hay chequeos de bienestar.", "No wellness check-ins."],
+  "wellness.col.patient": ["Paciente", "Patient"],
+  "wellness.col.status": ["Estado", "Status"],
+  "wellness.col.scheduled": ["Programado", "Scheduled"],
+  "wellness.col.sent": ["Enviado", "Sent"],
+  "wellness.col.replied": ["Respondió", "Replied"],
+  "wellness.status.scheduled": ["programado", "scheduled"],
+  "wellness.status.sent": ["enviado", "sent"],
+  "wellness.status.replied": ["respondió", "replied"],
+  "wellness.status.cancelled": ["cancelado", "cancelled"],
+
+  // --- M9: telemedicine sessions
+  "nav.telemedicine": ["Telemedicina", "Telemedicine"],
+  "telemedicine.title": ["Telemedicina", "Telemedicine"],
+  "telemedicine.subtitle": [
+    "Sesiones de video vinculadas a una cita. Los enlaces de ingreso se envían por los canales de la clínica; aquí se ve el estado y cuándo ingresó cada parte.",
+    "Video sessions tied to an appointment. Join links are sent through the clinic's channels; this shows status and when each side joined.",
+  ],
+  "telemedicine.empty": ["No hay sesiones de telemedicina.", "No telemedicine sessions."],
+  "telemedicine.col.patient": ["Paciente", "Patient"],
+  "telemedicine.col.status": ["Estado", "Status"],
+  "telemedicine.col.window": ["Ventana", "Window"],
+  "telemedicine.col.patientJoined": ["Ingresó el paciente", "Patient joined"],
+  "telemedicine.col.doctorJoined": ["Ingresó el médico", "Doctor joined"],
+  "telemedicine.col.provider": ["Proveedor", "Provider"],
+  "telemedicine.status.scheduled": ["programada", "scheduled"],
+  "telemedicine.status.joined": ["en curso", "in progress"],
+  "telemedicine.status.completed": ["completada", "completed"],
+
+  // --- M8: scanned documents
+  "nav.documents": ["Documentos", "Documents"],
+  "documents.title": ["Documentos escaneados", "Scanned documents"],
+  "documents.subtitle": [
+    "Historias en papel escaneadas, cifradas. Un documento se vincula a un paciente solo con la confirmación del personal, y cada acceso queda registrado.",
+    "Scanned paper records, encrypted. A document is linked to a patient only on staff confirmation, and every access is audited.",
+  ],
+  "documents.empty": ["No hay documentos.", "No documents."],
+  "documents.col.file": ["Archivo", "File"],
+  "documents.col.kind": ["Tipo", "Kind"],
+  "documents.col.status": ["Estado", "Status"],
+  "documents.col.patient": ["Paciente", "Patient"],
+  "documents.col.date": ["Fecha del documento", "Document date"],
+  "documents.col.uploaded": ["Cargado", "Uploaded"],
+  "documents.kind.typed": ["digitado", "typed"],
+  "documents.kind.handwritten": ["manuscrito", "handwritten"],
+  "documents.status.uploaded": ["cargado", "uploaded"],
+  "documents.status.extracted": ["con texto", "extracted"],
+  "documents.status.linked": ["vinculado", "linked"],
+  "documents.unlinked": ["Sin vincular", "Unlinked"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type CopyKey = keyof typeof COPY;

@@ -473,6 +473,105 @@ export const listEscalations = (
 export const resolveEscalation = (clinicId: string, escalationId: string) =>
   post<Escalation>(`/review/escalations/${escalationId}/resolve`, { clinicId });
 
+// ----------------------------------------------- M6: surgical (administrator)
+// These routes are administrator-only and serve patient data (a surgery names
+// its patient), so the dashboard offers them to an admin session and the page
+// refuses on its own account too. The waitlist is the requested surgeries,
+// ordered by priority then arrival; a scheduled surgery leaves it.
+
+export interface Surgery {
+  id: string;
+  status: string;
+  priority: string;
+  specialty: string;
+  patient_name: string;
+  surgeon_name: string;
+  room_name: string | null;
+  anesthesiologist_id: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+export interface OperatingRoom {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+export interface Anesthesiologist {
+  doctor_id: string;
+  name: string;
+  active: boolean;
+}
+
+export const listSurgeryWaitlist = (clinicId: string, params?: { specialty?: string }) =>
+  get<Surgery[]>("/surgical/waitlist", { clinicId, params });
+
+export const listOperatingRooms = (clinicId: string) =>
+  get<OperatingRoom[]>("/surgical/rooms", { clinicId });
+
+export const listAnesthesiologists = (clinicId: string) =>
+  get<Anesthesiologist[]>("/surgical/anesthesiologists", { clinicId });
+
+// ----------------------------------------------- M7: wellness (administrator)
+// A reply to a check-in is caught before the graph and lands in the pending
+// queue; this list shows each check-in's own lifecycle, not its reply.
+
+export interface WellnessCheckin {
+  id: string;
+  patient_name: string;
+  status: string;
+  scheduled_for: string;
+  sent_at: string | null;
+  replied_at: string | null;
+}
+
+export const listCheckins = (clinicId: string, params?: { status_filter?: string }) =>
+  get<WellnessCheckin[]>("/wellness/checkins", { clinicId, params });
+
+// ------------------------------------------ M9: telemedicine (administrator)
+// The time-boxed join links are what staff send through the clinic's own
+// channels; the dashboard shows status and join times and does not render the
+// links, which are not an identifier but are a capability best kept off screen.
+
+export interface TelemedicineSession {
+  id: string;
+  appointment_id: string;
+  patient_id: string;
+  patient_name: string | null;
+  status: string;
+  provider: string;
+  valid_from: string;
+  valid_until: string;
+  patient_joined_at: string | null;
+  doctor_joined_at: string | null;
+  created_at: string;
+}
+
+export const listTelemedicineSessions = (clinicId: string) =>
+  get<TelemedicineSession[]>("/telemedicine/sessions", { clinicId });
+
+// ----------------------------------------- M8: documents (administrator)
+// Scanned paper records, stored encrypted. `ocr_text` can be long and is a
+// disclosure in its own right, so the list does not render it; the metadata is
+// what a reviewer scans. A document names a patient only once staff confirm it.
+
+export interface ClinicDocument {
+  id: string;
+  kind: string;
+  status: string;
+  mime_type: string;
+  original_filename: string | null;
+  patient_id: string | null;
+  patient_name: string | null;
+  document_date: string | null;
+  document_type: string | null;
+  uploaded_at: string;
+}
+
+export const listDocuments = (clinicId: string) =>
+  get<ClinicDocument[]>("/documents", { clinicId });
+
 // ----------------------------------------------------------------- the writes
 
 /**
