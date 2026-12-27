@@ -6,7 +6,7 @@
  * What it chose is kept in `e2e/.auth/`, which git ignores.
  */
 
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -15,7 +15,8 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 export const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 
 const FOLDER = path.join(__dirname, ".auth");
-export type Who = "admin" | "staff";
+/** The last two belong to doctors, and are made and closed by the test that needs them. */
+export type Who = "admin" | "staff" | "surgeon" | "anesthesiologist";
 export interface Account {
   email: string;
   password: string;
@@ -52,6 +53,25 @@ export async function code(who: Who): Promise<string> {
   const digest = createHmac("sha1", key).update(counter).digest();
   const at = (digest.at(-1) ?? 0) & 15;
   return String((digest.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+/** Finish an account from its link, as the person who received it would. */
+export async function activate(page: Page, link: string, who: Who, email: string): Promise<void> {
+  const url = new URL(link);
+  await page.goto(`${url.pathname}${url.hash}`);
+  await expect(page.getByText(`Ingresará con el correo ${email}`)).toBeVisible();
+  // The secret of the link does not stay in the address bar or in the history.
+  expect(page.url()).not.toContain("#");
+  await expect(page.getByRole("img", { name: /Código QR/ })).toBeVisible();
+
+  const password = randomBytes(15).toString("base64url");
+  const secret = await page.locator("form code").innerText();
+  saveAccount(who, { email, password, secret, used: 0 });
+  await page.getByLabel("Contraseña nueva", { exact: true }).fill(password);
+  await page.getByLabel("Repita la contraseña nueva").fill(password);
+  await page.getByLabel("Código de 6 dígitos").fill(await code(who));
+  await page.getByRole("button", { name: "Activar la cuenta" }).click();
+  await expect(page).toHaveURL(/\/sign-in/, { timeout: 20_000 });
 }
 
 export async function signIn(page: Page, who: Who): Promise<void> {

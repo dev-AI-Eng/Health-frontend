@@ -37,6 +37,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { href: "/follow-up", label: t("nav.followUp"), icon: "followUp" },
     { href: "/patients", label: t("nav.patients"), icon: "patients" },
     { href: "/doctors", label: t("nav.doctors"), icon: "doctors" },
+    ...(session.user.doctor_id ? [{ href: "/approvals", label: t("surgical.mine"), icon: "approvals" as const }] : []),
     ...(synthetic ? [{ href: "/conversation", label: t("nav.conversation"), icon: "conversation" as const }] : []),
   ];
   const nav: NavGroup[] = [{ items: day }];

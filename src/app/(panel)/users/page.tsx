@@ -5,7 +5,8 @@ import { AdminOnly, ApiFailure, PageHeading } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { changeAccount, invite, resetAccess } from "@/lib/actions-admin";
+import { changeAccount, changeDoctor, invite, resetAccess } from "@/lib/actions-admin";
+import { listDoctors } from "@/lib/api";
 import { listUsers, type PanelUser } from "@/lib/api-panel";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
@@ -26,9 +27,14 @@ const TONE: Record<PanelUser["status"], string> = {
 export default async function UsersPage() {
   const locale = await currentLocale();
   const t = translator(locale);
-  const result = await load("users", async (clinic, session) => (isAdmin(session) ? await listUsers(clinic.id) : null));
+  const result = await load("users", async (clinic, session) => {
+    if (!isAdmin(session)) return null;
+    const [users, doctors] = await Promise.all([listUsers(clinic.id), listDoctors(clinic.id, { limit: 200 })]);
+    return { users, doctors: doctors.items };
+  });
   if (!result.ok) return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   if (!result.data) return <AdminOnly title={t("users.title")} locale={locale} />;
+  const { users, doctors } = result.data;
   const roles = (["staff", "clinic_admin"] as const).map((role) => ({ value: role, label: t(`role.${role}`) }));
 
   return (
@@ -64,7 +70,8 @@ export default async function UsersPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {result.data.map((user) => {
+            {users.map((user) => {
+              const doctor = doctors.find((one) => one.id === user.doctor_id);
               const own = user.id === result.session.user.id;
               const fields = { user_id: user.id };
               const about = `${user.full_name} · ${user.email}`;
@@ -77,7 +84,10 @@ export default async function UsersPage() {
                     </div>
                     <div className="text-muted-foreground text-xs">{user.email}</div>
                   </TableCell>
-                  <TableCell label={t("users.role")}>{t(`role.${user.role}`)}</TableCell>
+                  <TableCell label={t("users.role")}>
+                    {t(`role.${user.role}`)}
+                    {doctor ? <div className="text-muted-foreground text-xs">{`${t("users.doctor")}: ${doctor.full_name}`}</div> : null}
+                  </TableCell>
                   <TableCell label={t("appointments.col.status")}>
                     <Badge variant="secondary" className={`ring-1 ring-inset ${TONE[user.status]}`}>
                       {t(`users.status.${user.status}`)}
@@ -122,6 +132,26 @@ export default async function UsersPage() {
                               cancel={t("common.keep")}
                             >
                               <SelectField label={t("users.role")} hint={t("users.roleHint")} name="role" defaultValue={user.role} options={roles} />
+                            </FormDialog>
+                            <FormDialog
+                              action={changeDoctor}
+                              fields={fields}
+                              label={t("users.changeDoctor")}
+                              title={t("users.changeDoctor")}
+                              description={about}
+                              submit={t("settings.save")}
+                              cancel={t("common.keep")}
+                            >
+                              <SelectField
+                                label={t("users.doctor")}
+                                hint={t("users.doctorHint")}
+                                name="doctor_id"
+                                defaultValue={user.doctor_id ?? ""}
+                                options={[
+                                  { value: "", label: t("users.doctorNone") },
+                                  ...doctors.filter((one) => one.active).map((one) => ({ value: one.id, label: one.full_name })),
+                                ]}
+                              />
                             </FormDialog>
                             <FormDialog
                               action={changeAccount}

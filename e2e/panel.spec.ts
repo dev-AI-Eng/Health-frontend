@@ -25,6 +25,7 @@ const SECTIONS = [
   ["/follow-up", /Seguimiento/],
   ["/patients", "Pacientes"],
   ["/doctors", "Médicos"],
+  ["/approvals", "Mis aprobaciones"],
   ["/account", "Mi cuenta"],
 ] as const;
 const ADMINISTRATION = [

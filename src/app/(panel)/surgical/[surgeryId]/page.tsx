@@ -6,7 +6,7 @@ import { ActionButton, FormDialog } from "@/components/forms";
 import { AdminOnly, ApiFailure, PageHeading } from "@/components/page";
 import { ScheduleDialog, SurgeryBadge } from "@/components/surgery";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { approveSurgery, checkSupply, moveSurgery } from "@/lib/actions-modules";
+import { checkSupply, moveSurgery } from "@/lib/actions-modules";
 import { type ApprovalRole, getSurgery, listAnesthesiologists, listOperatingRooms } from "@/lib/api-panel";
 import { word } from "@/lib/change";
 import type { CopyKey } from "@/lib/i18n";
@@ -51,9 +51,9 @@ export default async function SurgeryPage({ params }: { params: Promise<{ surger
   const scheduled = surgery.status === "scheduled";
   const listOpen = waiting || scheduled;
   const ready = rooms.some((room) => room.active) && team.some((doctor) => doctor.active);
-  const signers: { role: ApprovalRole; id: string | null; name: string | null }[] = [
-    { role: "surgeon", id: surgery.surgeon_id, name: surgery.surgeon_name },
-    { role: "anesthesiologist", id: surgery.anesthesiologist_id, name: surgery.anesthesiologist_name },
+  const signers: { role: ApprovalRole; name: string | null }[] = [
+    { role: "surgeon", name: surgery.surgeon_name },
+    { role: "anesthesiologist", name: surgery.anesthesiologist_name },
   ];
   const step = (name: "confirm" | "complete" | "cancel") => (
     <FormDialog
@@ -115,7 +115,7 @@ export default async function SurgeryPage({ params }: { params: Promise<{ surger
           </CardHeader>
           <CardContent>
             <ul className="divide-border divide-y text-sm">
-              {signers.map(({ role, id, name }) => {
+              {signers.map(({ role, name }) => {
                 const signed = surgery.approvals.find((approval) => approval.role === role);
                 return (
                   <li key={role} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
@@ -127,17 +127,6 @@ export default async function SurgeryPage({ params }: { params: Promise<{ surger
                           : `${name ?? "—"} · ${t("surgical.pendingApproval")}`}
                       </p>
                     </div>
-                    {scheduled && !signed && id ? (
-                      <FormDialog
-                        action={approveSurgery}
-                        fields={{ ...fields, role, approver_doctor_id: id }}
-                        label={t("surgical.approve")}
-                        title={t("surgical.approveTitle")}
-                        description={`${name} · ${what}. ${t("surgical.approveHint")}`}
-                        submit={t("surgical.approve")}
-                        cancel={t("common.keep")}
-                      />
-                    ) : null}
                   </li>
                 );
               })}

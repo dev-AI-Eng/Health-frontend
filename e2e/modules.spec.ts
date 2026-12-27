@@ -4,9 +4,9 @@
  * done from the screens, start to finish, and that a refusal says what to do.
  */
 
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 
-import { API, ask, clinicId } from "./auth";
+import { activate, API, ask, clinicId, signIn, type Who } from "./auth";
 
 type Row = Record<string, string>;
 
@@ -41,7 +41,28 @@ async function through(page: Page, open: string, send = open): Promise<void> {
   await page.getByRole("dialog").getByRole("button", { name: send, exact: true }).click();
 }
 
-test("a surgery goes from the request to the confirmation, and not before both approvals", async ({ page }) => {
+/** An account for a doctor: created and linked by the administration, activated by its owner. */
+async function doctorAccount(page: Page, browser: Browser, who: Who, doctor: Row): Promise<{ id: string; own: Page }> {
+  const email = `${who}.${run}@clinica.example`;
+  const made = await page.request.post(`${API}/review/users`, { data: { full_name: `Cuenta ${who} ${run}`, email, role: "staff" } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const { user, activation_token } = await made.json();
+  await page.goto("/users");
+  const row = page.getByRole("row").filter({ hasText: email });
+  await row.getByRole("button", { name: "Vincular médico" }).click();
+  await page.getByRole("dialog").getByLabel("Médico").selectOption(doctor.id);
+  await page.getByRole("dialog").getByRole("button", { name: "Guardar" }).click();
+  await expect(row).toContainText(`Médico: ${doctor.full_name}`);
+
+  const own = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await activate(own, new URL(`/activate#${activation_token}`, page.url()).href, who, email);
+  await signIn(own, who);
+  return { id: user.id, own };
+}
+
+test("a surgery goes from the request to the confirmation, and not before both doctors approve", async ({ page, browser }) => {
+  // Two people activate an account and sign in, and a code is good for one use.
+  test.setTimeout(300_000);
   const doctors: Row[] = (await ask(page.request, "/review/doctors", { limit: 100 })).items.filter((d: Row) => d.active);
   const team: Row[] = await ask(page.request, "/surgical/anesthesiologists");
   await page.goto("/surgical");
@@ -53,7 +74,8 @@ test("a surgery goes from the request to the confirmation, and not before both a
   await expect(page.getByRole("listitem").filter({ hasText: room })).toBeVisible();
 
   const rostered = new Set(team.filter((one) => one.active).map((one) => one.doctor_id));
-  const [anesthesiologist, surgeon] = doctors.filter((doctor) => !rostered.has(doctor.id));
+  const linked = new Set((await ask(page.request, "/review/users")).map((one: Row) => one.doctor_id));
+  const [anesthesiologist, surgeon] = doctors.filter((doctor) => !rostered.has(doctor.id) && !linked.has(doctor.id));
   await page.getByRole("button", { name: "Agregar al equipo" }).click();
   await page.getByLabel("Médico", { exact: true }).selectOption(anesthesiologist.id);
   await page.getByRole("dialog").getByRole("button", { name: "Agregar al equipo" }).click();
@@ -87,11 +109,22 @@ test("a surgery goes from the request to the confirmation, and not before both a
   await through(page, "Confirmar cirugía");
   await expect(page.getByText("Falta la aprobación de: cirujano, anestesiólogo.")).toBeVisible();
   await page.keyboard.press("Escape");
-  for (const left of [1, 0]) {
-    await through(page, "Registrar aprobación");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Registrar aprobación" })).toHaveCount(left);
+  // The administration cannot give them: each doctor does, from their own account.
+  await expect(page.getByRole("button", { name: "Aprobar" })).toHaveCount(0);
+  const surgery = page.url();
+  for (const [who, doctor] of [["surgeon", surgeon], ["anesthesiologist", anesthesiologist]] as const) {
+    const { id, own } = await doctorAccount(page, browser, who, doctor);
+    await own.getByRole("navigation").first().getByRole("link", { name: "Mis aprobaciones" }).click();
+    const waiting = own.getByRole("listitem").filter({ hasText: room });
+    await expect(waiting).toContainText(fullName(patient));
+    await waiting.getByRole("button", { name: "Aprobar" }).click();
+    await own.getByRole("dialog").getByRole("button", { name: "Aprobar" }).click();
+    await expect(waiting).toHaveCount(0);
+    await own.context().close();
+    await page.request.post(`${API}/review/users/${id}/disable`);
   }
+  await page.goto(surgery);
+  await expect(page.getByText(/· Pendiente$/)).toHaveCount(0);
   await through(page, "Confirmar cirugía");
   await expect(page.getByText("La lista de insumos no está completa.")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -172,7 +205,7 @@ test("a scan is uploaded, seen, described, linked by a person and erased", async
 
 test("a confirmed appointment gets its links, which open only at their hour", async ({ page, browser }) => {
   const having = new Set((await ask(page.request, "/telemedicine/sessions")).map((one: Row) => one.appointment_id));
-  const visits: Row[] = (await ask(page.request, "/review/appointments", { status: "scheduled", date_from: day(2), limit: 30 })).items;
+  const visits: Row[] = (await ask(page.request, "/review/appointments", { status: "scheduled", date_from: day(1), limit: 30 })).items;
   const visit = visits.find((one) => !having.has(one.id));
   if (!visit) throw new Error("no appointment without a session");
   const confirmed = await page.request.post(`${API}/review/appointments/${visit.id}/confirm`, {

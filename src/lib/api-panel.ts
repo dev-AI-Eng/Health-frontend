@@ -111,6 +111,8 @@ export interface PanelUser {
   full_name: string;
   email: string;
   role: Role;
+  /** The doctor this account belongs to, if any. */
+  doctor_id: string | null;
   status: "active" | "invited" | "locked" | "disabled";
   created_at: string;
   last_sign_in_at: string | null;
@@ -132,6 +134,10 @@ export const resetUser = (clinicId: string, userId: string) =>
 
 export const changeUser = (clinicId: string, userId: string, change: "disable" | "enable" | "role", role?: string) =>
   post<PanelUser>(`/review/users/${userId}/${change}`, { clinicId, body: role ? { role } : undefined });
+
+/** `null` takes the doctor away from the account. */
+export const linkDoctor = (clinicId: string, userId: string, doctorId: string | null) =>
+  post<PanelUser>(`/review/users/${userId}/doctor`, { clinicId, body: { doctor_id: doctorId } });
 
 // ----------------------------------------------------------------- settings
 
@@ -322,7 +328,14 @@ export const requestSurgery = (
   body: { patient_id: string; surgeon_id: string; specialty: string; priority: string; supplies: string[] },
 ) => post<Surgery>("/surgical/surgeries", { clinicId, body });
 
-/** `step` is the last part of the route: schedule, approvals, checklist, confirm, complete, cancel. */
+/** The surgeries that wait for the approval of the doctor who is signed in. */
+export const listMyApprovals = (clinicId: string) => get<Surgery[]>("/surgical/approvals", { clinicId });
+
+/** Signs as whoever is signed in: the API decides which of the two approvals it is. */
+export const signSurgery = (clinicId: string, id: string) =>
+  post<void>(`/surgical/surgeries/${encodeURIComponent(id)}/approvals`, { clinicId });
+
+/** `step` is the last part of the route: schedule, checklist, confirm, complete, cancel. */
 export const changeSurgery = (clinicId: string, id: string, step: string, body?: Record<string, unknown>) =>
   post<Surgery>(`/surgical/surgeries/${encodeURIComponent(id)}/${step}`, { clinicId, body });
 

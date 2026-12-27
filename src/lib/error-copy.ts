@@ -149,6 +149,11 @@ const KNOWN: Record<string, string> = {
   "Ningún anestesiólogo del equipo está libre en ese horario.": "No anaesthesiologist on the team is free at that time.",
   "Entre las 7:00 p. m. y las 6:00 a. m. solo se puede programar una emergencia. Elija un horario que empiece y termine de día.":
     "Between 7:00 pm and 6:00 am only an emergency can be scheduled. Choose a time that starts and ends in the day.",
+  "Cada médico aprueba con su propia cuenta, y solo las cirugías que tiene asignadas.":
+    "Each doctor approves from their own account, and only the surgeries assigned to them.",
+  "Esta cuenta ya dio la otra aprobación de esta cirugía.": "This account already gave the other approval of this surgery.",
+  "Ese médico ya tiene otra cuenta. Quítesela primero.": "That doctor already has another account. Unlink it first.",
+  "No existe ese médico activo en esta clínica.": "There is no such active doctor in this clinic.",
   "Falta la aprobación de: cirujano.": "The surgeon's approval is missing.",
   "Falta la aprobación de: anestesiólogo.": "The anaesthesiologist's approval is missing.",
   "Falta la aprobación de: cirujano, anestesiólogo.": "The surgeon's and the anaesthesiologist's approvals are missing.",

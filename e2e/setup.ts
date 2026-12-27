@@ -6,32 +6,11 @@
  *     E2E_LINK="http://localhost:3000/activate#..." npm run e2e
  */
 
-import { randomBytes } from "node:crypto";
+import { expect, test as setup } from "@playwright/test";
 
-import { expect, test as setup, type Page } from "@playwright/test";
-
-import { code, readAccount, saveAccount, signIn, stateOf, type Who } from "./auth";
+import { activate, readAccount, signIn, stateOf } from "./auth";
 
 setup.setTimeout(180_000);
-
-/** Finish an account from its link, as the person who received it would. */
-async function activate(page: Page, link: string, who: Who, email: string): Promise<void> {
-  const url = new URL(link);
-  await page.goto(`${url.pathname}${url.hash}`);
-  await expect(page.getByText(`Ingresará con el correo ${email}`)).toBeVisible();
-  // The secret of the link does not stay in the address bar or in the history.
-  expect(page.url()).not.toContain("#");
-  await expect(page.getByRole("img", { name: /Código QR/ })).toBeVisible();
-
-  const password = randomBytes(15).toString("base64url");
-  const secret = await page.locator("form code").innerText();
-  saveAccount(who, { email, password, secret, used: 0 });
-  await page.getByLabel("Contraseña nueva", { exact: true }).fill(password);
-  await page.getByLabel("Repita la contraseña nueva").fill(password);
-  await page.getByLabel("Código de 6 dígitos").fill(await code(who));
-  await page.getByRole("button", { name: "Activar la cuenta" }).click();
-  await expect(page).toHaveURL(/\/sign-in/, { timeout: 20_000 });
-}
 
 setup("the administrator has an account and signs in", async ({ page }) => {
   const link = process.env.E2E_LINK;

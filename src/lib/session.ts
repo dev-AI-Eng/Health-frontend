@@ -11,7 +11,8 @@ export type Role = "clinic_admin" | "staff";
 
 /** Who is signed in, and to which clinic. */
 export interface Session {
-  user: { id: string; full_name: string; email: string; role: Role };
+  /** `doctor_id`: the doctor they are, if any, whose surgeries they approve. */
+  user: { id: string; full_name: string; email: string; role: Role; doctor_id: string | null };
   clinic: { id: string; name: string };
   expires_at: string;
 }

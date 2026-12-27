@@ -18,6 +18,7 @@ import {
   saveOperatingRoom,
   scheduleCheckin,
   setAnesthesiologist,
+  signSurgery,
   uploadDocument,
 } from "@/lib/api-panel";
 import { spanishOf } from "@/lib/errors";
@@ -53,10 +54,7 @@ export async function scheduleSurgery(form: FormData): Promise<ActionResult> {
 
 export async function approveSurgery(form: FormData): Promise<ActionResult> {
   return attempt("No se pudo registrar la aprobación.", async ({ clinic }) => {
-    await changeSurgery(clinic.id, required(form, "surgery_id", "la cirugía"), "approvals", {
-      role: required(form, "role", "de quién es la aprobación"),
-      approver_doctor_id: required(form, "approver_doctor_id", "el médico"),
-    });
+    await signSurgery(clinic.id, required(form, "surgery_id", "la cirugía"));
     return done("Aprobación registrada.");
   });
 }

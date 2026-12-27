@@ -12,6 +12,7 @@ import {
   deletePatient,
   type Invitation,
   inviteUser,
+  linkDoctor,
   linkExport,
   rejectExport,
   requestExport,
@@ -70,6 +71,14 @@ export async function changeAccount(form: FormData): Promise<ActionResult> {
     if (!(change in CHANGED)) return { ok: false as const, message: "Ese cambio no existe." };
     await changeUser(clinic.id, required(form, "user_id", "la cuenta"), change, optional(form, "role"));
     return done(CHANGED[change]);
+  });
+}
+
+export async function changeDoctor(form: FormData): Promise<ActionResult> {
+  return attempt("No se pudo cambiar el médico de la cuenta.", async ({ clinic }) => {
+    const doctor = optional(form, "doctor_id") ?? null;
+    await linkDoctor(clinic.id, required(form, "user_id", "la cuenta"), doctor);
+    return done(doctor ? "Cuenta vinculada al médico." : "La cuenta ya no es de un médico.");
   });
 }
 
