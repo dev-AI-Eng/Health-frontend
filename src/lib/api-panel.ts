@@ -124,6 +124,13 @@ export interface Invitation {
   activation_expires_at: string;
 }
 
+/** A day off, or hours added on one date, for one doctor (the client's point 20). */
+export const addDoctorException = (
+  clinicId: string,
+  doctorId: string,
+  body: { on_date: string; kind: "unavailable" | "extra_hours"; start_time?: string; end_time?: string },
+) => post<{ id: string; appointments_on_that_day: number }>(`/review/doctors/${doctorId}/exceptions`, { clinicId, body });
+
 export const listUsers = (clinicId: string) => get<PanelUser[]>("/review/users", { clinicId });
 
 export const inviteUser = (clinicId: string, body: { full_name: string; email: string; role: string }) =>

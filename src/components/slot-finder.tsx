@@ -14,6 +14,7 @@
  * nowhere else in the dashboard shows it happening.
  */
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { CalendarSearch, Clock, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -30,7 +31,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Slot } from "@/lib/api-import";
-import { dayTime } from "@/lib/when";
+import { clock, dayPart, dayTime, timePart } from "@/lib/when";
+
+/** The same ceiling the action asks the API for. */
+const SLOT_LIMIT = 200;
 
 export interface SlotFinderLabels {
   from: string;
@@ -43,6 +47,9 @@ export interface SlotFinderLabels {
   found: string;
   none: string;
   anyHour: string;
+  book: string;
+  perDay: string;
+  capped: string;
 }
 
 export interface TypeChoice {
@@ -76,6 +83,16 @@ export function SlotFinder({
   const [slots, setSlots] = useState<Slot[] | null>(null);
 
   const when = dayTime("es");
+  const day = new Intl.DateTimeFormat("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Bogota" });
+  const hour = clock("es");
+  /** The free times by day, in order (the client's point 21). */
+  const byDay = new Map<string, Slot[]>();
+  for (const slot of slots ?? []) {
+    const key = dayPart(new Date(slot.start));
+    byDay.set(key, [...(byDay.get(key) ?? []), slot]);
+  }
+  const bookHref = (slot: Slot) =>
+    `/appointments/new?${new URLSearchParams({ doctor: doctorId, type: typeId, date: dayPart(new Date(slot.start)), time: timePart(new Date(slot.start)) })}`;
 
   return (
     <Card>
@@ -195,31 +212,41 @@ export function SlotFinder({
               </p>
             </div>
           ) : (
-            <div>
-              <p className="text-muted-foreground mb-3 text-sm">
+            <div className="space-y-4">
+              <p className="text-muted-foreground text-sm">
                 {slots.length} {labels.found}
+                {slots.length >= SLOT_LIMIT ? `. ${labels.capped.replace("{n}", String(SLOT_LIMIT))}` : ""}
               </p>
-              {/* Named for the e2e test. Asserting on the visible phrase
-                  instead matched the prose above it and even an SVG path
-                  ending in digits, so the test passed on a doctor with no
-                  availability at all. A computed slot is a list item here. */}
-              <ul
-                data-testid="computed-slots"
-                className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
-              >
-                {slots.map((slot) => (
-                  <li
-                    key={slot.start}
-                    className="bg-muted/40 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm"
-                  >
-                    <Clock className="text-muted-foreground size-3.5 shrink-0" />
-                    <span className="font-medium">{when.format(new Date(slot.start))}</span>
-                    <span className="text-muted-foreground ml-auto text-xs">
-                      {slot.duration_minutes} {minutesLabel}
-                    </span>
-                  </li>
+              {/* Named for the e2e test. Asserting on the visible phrase instead matched the prose
+                  above it, so the test passed on a doctor with no availability at all. */}
+              <div data-testid="computed-slots" className="space-y-4">
+                {[...byDay].map(([key, times]) => (
+                  <section key={key} aria-label={day.format(new Date(times[0].start))}>
+                    <h3 className="mb-2 flex items-baseline gap-2 text-sm font-semibold capitalize">
+                      {day.format(new Date(times[0].start))}
+                      <span className="text-muted-foreground text-xs font-normal normal-case">
+                        {times.length} {labels.perDay}
+                      </span>
+                    </h3>
+                    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {times.map((slot) => (
+                        <li key={slot.start} className="bg-muted/40 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm">
+                          <Clock className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                          <span className="font-medium" title={when.format(new Date(slot.start))}>
+                            {hour.format(new Date(slot.start))}
+                          </span>
+                          <span className="text-muted-foreground text-xs">
+                            {slot.duration_minutes} {minutesLabel}
+                          </span>
+                          <Button asChild size="sm" variant="outline" className="ml-auto h-7">
+                            <Link href={bookHref(slot)}>{labels.book}</Link>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 ))}
-              </ul>
+              </div>
             </div>
           )
         ) : null}

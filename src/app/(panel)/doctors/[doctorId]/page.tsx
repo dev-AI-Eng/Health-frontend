@@ -2,19 +2,26 @@ import Link from "next/link";
 import { ArrowLeft, CalendarCheck, CalendarOff, CalendarPlus, Info } from "lucide-react";
 import { cn } from "cn";
 
-import { ApiFailure, PageHeading, Stat } from "@/components/page";
+import { SelectField, TextField } from "@/components/fields";
+import { FormDialog } from "@/components/forms";
+import { ApiFailure, PageHeading, Stat, StatusBadge } from "@/components/page";
 import { Month } from "@/components/month";
 import { SlotFinder } from "@/components/slot-finder";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { searchSlots } from "@/lib/actions";
-import { listAppointmentTypes } from "@/lib/api";
+import { addException } from "@/lib/actions-admin";
+import { listAppointments, listAppointmentTypes } from "@/lib/api";
 import { getDoctor } from "@/lib/api-import";
 import { getCalendar } from "@/lib/api-panel";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
-import { dayPart, plainDate } from "@/lib/when";
+import { isAdmin } from "@/lib/session";
+import { dayHref, dayPart, plainDate, stamp } from "@/lib/when";
+
+/** What is still ahead in a diary; the rest is history. */
+const AHEAD = new Set(["hold", "scheduled", "confirmed", "checked_in"]);
 
 /** Rendered per request: the schedule and the diary both change under it. */
 export const dynamic = "force-dynamic";
@@ -37,18 +44,21 @@ export default async function DoctorPage({
   const t = translator(locale);
 
   const result = await load("doctors/detail", async (clinic) => {
-    const [doctor, types, calendar] = await Promise.all([
+    const [doctor, types, calendar, upcoming] = await Promise.all([
       getDoctor(clinic.id, doctorId),
       listAppointmentTypes(clinic.id),
       getCalendar(clinic.id, doctorId, month),
+      listAppointments(clinic.id, { doctor_id: doctorId, date_from: dayPart(new Date()), limit: 50 }),
     ]);
-    return { doctor, types, calendar };
+    return { doctor, types, calendar, upcoming };
   });
 
   if (!result.ok) {
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
-  const { doctor, types, calendar } = result.data;
+  const { doctor, types, calendar, upcoming } = result.data;
+  const ahead = upcoming.items.filter((appointment) => AHEAD.has(appointment.status));
+  const when = stamp(locale);
   const { from, to } = range();
 
   return (
@@ -96,6 +106,41 @@ export default async function DoctorPage({
         />
       </div>
 
+      {/* The client's point 20: who the doctor sees next, without leaving the page. */}
+      <Card className="mb-6">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-base">{t("doctor.upcomingList")}</CardTitle>
+          <Link href={`/appointments?doctor=${doctorId}&from=${dayPart(new Date())}`} className="text-primary text-sm hover:underline">
+            {t("doctor.allUpcoming")}
+          </Link>
+        </CardHeader>
+        <CardContent>
+          {ahead.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{t("doctor.noUpcoming")}</p>
+          ) : (
+            <ul className="divide-border divide-y">
+              {ahead.map((appointment) => (
+                <li key={appointment.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0">
+                  <span className="min-w-0">
+                    <Link href={dayHref(appointment.start)} className="hover:text-primary font-medium underline-offset-4 hover:underline">
+                      {when.format(new Date(appointment.start))}
+                    </Link>
+                    <span className="text-muted-foreground">
+                      {" · "}
+                      <Link href={`/patients/${appointment.patient_id}`} className="hover:text-primary underline-offset-4 hover:underline">
+                        {appointment.patient_name}
+                      </Link>
+                      {` · ${appointment.appointment_type} · ${appointment.location_name}`}
+                    </span>
+                  </span>
+                  <StatusBadge status={appointment.status} locale={locale} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
       <Month calendar={calendar} selected={query.day} path={`/doctors/${doctorId}`} locale={locale} />
 
       <Card className="mb-6">
@@ -137,7 +182,32 @@ export default async function DoctorPage({
 
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle className="text-base">{t("doctor.exceptions")}</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">{t("doctor.exceptions")}</CardTitle>
+            {isAdmin(result.session) ? (
+              <FormDialog
+                action={addException}
+                fields={{ doctor_id: doctorId }}
+                label={t("doctor.addException")}
+                title={t("doctor.addException")}
+                description={`${doctor.full_name}. ${t("doctor.addExceptionHint")}`}
+                submit={t("doctor.addException")}
+                cancel={t("common.keep")}
+              >
+                <TextField label={t("doctor.exceptionDate")} name="on_date" type="date" required />
+                <SelectField
+                  label={t("doctor.exceptionKind")}
+                  name="kind"
+                  options={[
+                    { value: "unavailable", label: t("doctor.unavailable") },
+                    { value: "extra_hours", label: t("doctor.extraHours") },
+                  ]}
+                />
+                <TextField label={t("doctor.exceptionStart")} name="start_time" type="time" step={300} />
+                <TextField label={t("doctor.exceptionEnd")} name="end_time" type="time" step={300} />
+              </FormDialog>
+            ) : null}
+          </div>
           <p className="text-muted-foreground text-sm">{t("doctor.exceptionsHint")}</p>
         </CardHeader>
         <CardContent>
@@ -208,6 +278,9 @@ export default async function DoctorPage({
             found: t("slots.found"),
             none: t("slots.none"),
             anyHour: t("slots.anyHour"),
+            book: t("slots.book"),
+            perDay: t("slots.perDay"),
+            capped: t("slots.capped"),
           }}
       />
     </div>

@@ -122,6 +122,9 @@ export async function history(
  * Find the times a doctor can actually offer. A read, but the form is interactive and a
  * browser cannot call the API.
  */
+/** The API's ceiling: past it the per-day counts would be short, and the screen says so. */
+const SLOT_LIMIT = 200;
+
 export async function searchSlots(form: FormData): Promise<{ ok: true; slots: Slot[] } | Refused> {
   return attempt("No se pudieron buscar los horarios.", async ({ clinic }) => ({
     ok: true as const,
@@ -132,7 +135,7 @@ export async function searchSlots(form: FormData): Promise<{ ok: true; slots: Sl
       end_date: required(form, "end_date", "la fecha final"),
       earliest: optional(form, "earliest"),
       latest: optional(form, "latest"),
-      limit: 60,
+      limit: SLOT_LIMIT,
     }),
   }));
 }

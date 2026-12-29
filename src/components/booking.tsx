@@ -33,9 +33,18 @@ const FIELDS: readonly (readonly [string, CopyKey])[] = [
   ["time", "book.time"],
 ];
 
+/** A time chosen elsewhere, such as a free slot on a doctor's page (the client's point 21). */
+export interface Preset {
+  doctor_id?: string;
+  appointment_type_id?: string;
+  date?: string;
+  time?: string;
+}
+
 export function BookingForm({
   action,
   initialPatient,
+  preset = {},
   doctors,
   locations,
   types,
@@ -44,6 +53,7 @@ export function BookingForm({
 }: {
   action: (form: FormData) => Promise<ActionResult & { booked?: Appointment }>;
   initialPatient: ChosenPatient | null;
+  preset?: Preset;
   doctors: Choice[];
   locations: Choice[];
   types: (Choice & { minutes: number })[];
@@ -53,8 +63,10 @@ export function BookingForm({
 }) {
   const t = translator(locale);
   const [patient, setPatient] = useState(initialPatient);
-  const [minutes, setMinutes] = useState("");
-  const [time, setTime] = useState("");
+  const [minutes, setMinutes] = useState(
+    String(types.find((type) => type.value === preset.appointment_type_id)?.minutes ?? ""),
+  );
+  const [time, setTime] = useState(preset.time ?? "");
   const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState("");
   const [booked, setBooked] = useState<Appointment | null>(null);
@@ -172,13 +184,13 @@ export function BookingForm({
       {/* `noValidate`: the messages are ours, in Spanish whatever the browser's language. */}
       <form key={generation} noValidate onSubmit={onSubmit} className="grid gap-5 border-t pt-5">
         <div className="grid gap-5 sm:grid-cols-2">
-          <SelectField label={t("book.doctor")} name="doctor_id" required defaultValue="" options={[empty, ...doctors]} error={error("doctor_id")} />
+          <SelectField label={t("book.doctor")} name="doctor_id" required defaultValue={preset.doctor_id ?? ""} options={[empty, ...doctors]} error={error("doctor_id")} />
           <SelectField label={t("book.site")} name="location_id" required defaultValue="" options={[empty, ...locations]} error={error("location_id")} />
           <SelectField
             label={t("book.type")}
             name="appointment_type_id"
             required
-            defaultValue=""
+            defaultValue={preset.appointment_type_id ?? ""}
             onChange={(event) => setMinutes(String(typeOf(event.target.value)?.minutes ?? ""))}
             options={[empty, ...types]}
             error={error("appointment_type_id")}
@@ -193,7 +205,7 @@ export function BookingForm({
             hint={t("book.durationHint")}
             error={error("duration_minutes")}
           />
-          <TextField label={t("book.date")} name="date" type="date" required error={error("date")} />
+          <TextField label={t("book.date")} name="date" type="date" required defaultValue={preset.date} error={error("date")} />
           <TextField label={t("book.time")} name="time" type="time" required step={300} value={time} onChange={(event) => setTime(event.target.value)} error={error("time")} />
         </div>
         {children}

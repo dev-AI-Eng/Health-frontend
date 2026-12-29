@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 
 import { type ActionResult, attempt, done, optional, required } from "@/lib/action-result";
 import {
+  addDoctorException,
   approveExport,
   changeUser,
   deleteDocument,
@@ -94,6 +95,24 @@ export async function saveClinic(form: FormData): Promise<ActionResult> {
         .map((key) => ({ id: key.slice("address.".length), address: optional(form, key) ?? "" })),
     });
     return done("Configuración guardada.");
+  });
+}
+
+export async function addException(form: FormData): Promise<ActionResult> {
+  return attempt("No se pudo agregar la excepción.", async ({ clinic }) => {
+    const kind = required(form, "kind", "el tipo de excepción") === "extra_hours" ? "extra_hours" : "unavailable";
+    const added = await addDoctorException(clinic.id, required(form, "doctor_id", "el médico"), {
+      on_date: required(form, "on_date", "la fecha"),
+      kind,
+      start_time: optional(form, "start_time"),
+      end_time: optional(form, "end_time"),
+    });
+    const left = added.appointments_on_that_day;
+    return done(
+      left > 0
+        ? `Excepción agregada. Ese día tiene ${left} ${left === 1 ? "cita" : "citas"}: aparecen en el mes del médico como fuera de horario, para moverlas.`
+        : "Excepción agregada. Los horarios disponibles ya la tienen en cuenta.",
+    );
   });
 }
 

@@ -16,7 +16,11 @@ import { currentLocale } from "@/lib/locale";
 export const dynamic = "force-dynamic";
 
 /** Who the appointment is for, by searching, and when and with whom. */
-export default async function NewAppointmentPage({ searchParams }: { searchParams: Promise<{ patient?: string }> }) {
+export default async function NewAppointmentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ patient?: string; doctor?: string; type?: string; date?: string; time?: string }>;
+}) {
   const [locale, query] = await Promise.all([currentLocale(), searchParams]);
   const t = translator(locale);
 
@@ -33,6 +37,15 @@ export default async function NewAppointmentPage({ searchParams }: { searchParam
     return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
   }
   const { patient, doctors, locations, types } = result.data;
+  // A free slot chosen on a doctor's page; anything that is not one of the clinic's own, or not
+  // a date and a time, is left empty rather than trusted.
+  const own = (id: string | undefined, choices: { id: string }[]) => (choices.some((c) => c.id === id) ? id : undefined);
+  const preset = {
+    doctor_id: own(query.doctor, doctors.items.filter((doctor) => doctor.active)),
+    appointment_type_id: own(query.type, types),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(query.date ?? "") ? query.date : undefined,
+    time: /^\d{2}:\d{2}$/.test(query.time ?? "") ? query.time : undefined,
+  };
   const missing = locations.length === 0 ? t("book.noSites") : types.length === 0 ? t("book.noTypes") : null;
 
   return (
@@ -54,6 +67,7 @@ export default async function NewAppointmentPage({ searchParams }: { searchParam
               <BookingForm
                 action={book}
                 initialPatient={patient}
+                preset={preset}
                 locale={locale}
                 // Only doctors who still take appointments.
                 doctors={doctors.items

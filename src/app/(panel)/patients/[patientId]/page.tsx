@@ -213,18 +213,36 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
             <Empty icon={<CalendarDays className="size-5" />}>{t("patient.noAppointments")}</Empty>
           ) : (
             <ul className="divide-border divide-y">
+              {/* Each appointment labelled, with a link to it (the client's point 18), and what
+                  last happened to it with when (point 16). */}
               {patient.appointments.map((appointment) => (
-                <li key={appointment.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
-                  <div className="min-w-0 text-sm">
-                    <Link href={dayHref(appointment.start)} className="hover:text-primary font-medium underline-offset-4 hover:underline">
-                      {when.format(new Date(appointment.start))}
-                    </Link>
-                    <p className="text-muted-foreground text-xs">
-                      {appointment.doctor_name} · {appointment.location_name}
-                      {appointment.last_change ? ` · ${inWords(appointment.last_change, t)}` : ""}
-                    </p>
+                <li key={appointment.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0 flex-1 text-sm">
+                    <p className="font-medium">{when.format(new Date(appointment.start))}</p>
+                    <dl className="text-muted-foreground mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs sm:grid-cols-[auto_1fr_auto_1fr]">
+                      <dt>{t("patient.appt.doctor")}</dt>
+                      <dd className="text-foreground">{appointment.doctor_name}</dd>
+                      <dt>{t("patient.appt.specialty")}</dt>
+                      <dd className="text-foreground">{appointment.specialty}</dd>
+                      <dt>{t("patient.appt.site")}</dt>
+                      <dd className="text-foreground">{appointment.location_name}</dd>
+                      <dt>{t("patient.appt.duration")}</dt>
+                      <dd className="text-foreground">
+                        {appointment.duration_minutes} {t("book.minutes")}
+                      </dd>
+                    </dl>
+                    {appointment.last_change ? (
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        {inWords(appointment.last_change, t)} · {when.format(new Date(appointment.last_change.at))}
+                      </p>
+                    ) : null}
                   </div>
-                  <StatusBadge status={appointment.status} locale={locale} />
+                  <div className="flex flex-col items-end gap-2">
+                    <StatusBadge status={appointment.status} locale={locale} />
+                    <Link href={dayHref(appointment.start)} className="text-primary text-xs font-medium underline-offset-4 hover:underline">
+                      {t("patient.appt.open")}
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>
