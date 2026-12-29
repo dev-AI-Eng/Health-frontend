@@ -354,6 +354,8 @@ export type PatientSearch = {
   name?: string;
   phone?: string;
   document_number?: string;
+  /** Part of the name, the document or the phone: the box that suggests while typing. */
+  q?: string;
 };
 
 /**

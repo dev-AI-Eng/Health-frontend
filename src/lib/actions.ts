@@ -175,6 +175,7 @@ export async function searchPatients(
       name: optional(form, "name"),
       document_number: optional(form, "document_number"),
       phone: optional(form, "phone"),
+      q: optional(form, "q"),
       limit: 50,
     });
     return { ok: true as const, items: found.items, total: found.total };

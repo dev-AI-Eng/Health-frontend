@@ -4,16 +4,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useState, useTransition } from "react";
-import { Loader2, Search, Users } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState, useTransition } from "react";
+import { Loader2, Search, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { TextField } from "@/components/fields";
 import { FilterPanel } from "@/components/filter-panel";
 import { type Action, SubmitButton, useAction } from "@/components/forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { searchPatients, showContact } from "@/lib/actions";
 import type { Patient } from "@/lib/api";
@@ -21,78 +22,105 @@ import type { PatientContact } from "@/lib/api-panel";
 import { type Locale, translator } from "@/lib/i18n";
 
 /**
- * Search by name, document or phone. What is typed goes in the body of a request and is never
- * part of the page's address. `children` is what shows before anybody searches.
+ * One box for the name, the document or the phone, with the matches shown while staff type
+ * (the client's points 13 and 15): part of any of them, without the "+57". What is typed goes
+ * in the body of a request and is never part of the page's address. `children` is what shows
+ * before anybody searches.
  *
- * With `onPick` the search is for choosing one patient, and a search that finds a single one
- * chooses them.
+ * With `onPick` the search is for choosing one patient. `autoPick` chooses the only match as
+ * soon as there is one, for a list that is only being narrowed (point 14); a form that acts on
+ * the patient leaves the choice to a click.
  */
 export function PatientSearch({
   locale,
   onPick,
+  autoPick = false,
   children,
 }: {
   locale: Locale;
   onPick?: (patient: Patient) => void;
+  autoPick?: boolean;
   children?: ReactNode;
 }) {
   const t = translator(locale);
+  const [text, setText] = useState("");
   const [found, setFound] = useState<{ items: Patient[]; total: number } | null>(null);
   const [problem, setProblem] = useState("");
-  const [generation, setGeneration] = useState(0);
   const [pending, start] = useTransition();
+  /** Answers can come back out of order; only the one for the latest text is shown. */
+  const latest = useRef(0);
+  /** The parent's handler, kept out of the effect so a re-render does not search again. */
+  const pick = useRef(onPick);
+  useEffect(() => {
+    pick.current = onPick;
+  });
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    if (["name", "document_number", "phone"].every((field) => String(form.get(field) ?? "").trim() === "")) {
-      setFound(null);
-      return;
-    }
-    start(async () => {
-      const answer = await searchPatients(form);
-      setProblem(answer.ok ? "" : answer.message);
-      const [only] = answer.ok ? answer.items : [];
-      if (onPick && only && answer.ok && answer.total === 1) {
-        setFound(null);
-        onPick(only);
-        return;
-      }
-      setFound(answer.ok ? answer : null);
-    });
-  }
+  const typed = text.trim();
+  /** Two letters or digits at least, as the API asks; less is no search, not an empty one. */
+  const searchable = (typed.match(/[\p{L}\p{N}]/gu) ?? []).length >= 2;
+
+  useEffect(() => {
+    if (!searchable) return;
+    const ticket = ++latest.current;
+    const timer = setTimeout(() => {
+      start(async () => {
+        const form = new FormData();
+        form.set("q", typed);
+        const answer = await searchPatients(form);
+        if (ticket !== latest.current) return;
+        setProblem(answer.ok ? "" : answer.message);
+        const [only] = answer.ok ? answer.items : [];
+        if (autoPick && pick.current && only && answer.ok && answer.total === 1) {
+          setFound(null);
+          pick.current(only);
+          return;
+        }
+        setFound(answer.ok ? answer : null);
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [typed, searchable, autoPick]);
 
   return (
     <>
-      <form key={generation} onSubmit={onSubmit} role="search" className="mb-2 grid items-end gap-3 sm:grid-cols-3 lg:flex lg:flex-wrap">
-        <TextField label={t("patients.search.name")} name="name" type="search" placeholder={t("patients.search.namePh")} autoComplete="off" maxLength={120} className="lg:w-64" />
-        <TextField label={t("patients.search.document")} name="document_number" placeholder={t("patients.search.documentPh")} autoComplete="off" maxLength={40} className="lg:w-44" />
-        <TextField label={t("patients.search.phone")} name="phone" type="tel" placeholder={t("patients.search.phonePh")} autoComplete="off" maxLength={40} className="lg:w-44" />
-        <Button type="submit" disabled={pending}>
-          {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Search className="size-4" aria-hidden />}
-          {t("patients.search.submit")}
-        </Button>
-        {found || problem ? (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setFound(null);
-              setProblem("");
-              setGeneration((n) => n + 1);
-            }}
-          >
-            {t("patients.search.clear")}
-          </Button>
-        ) : null}
-      </form>
-      <p className="text-muted-foreground mb-6 text-xs">{t("patients.search.hint")}</p>
-      {problem ? (
+      <div role="search" className="mb-2 max-w-xl">
+        <Label htmlFor="patient-search">{t("patients.search.any")}</Label>
+        <div className="relative mt-1.5">
+          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
+          <Input
+            id="patient-search"
+            type="search"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder={t("patients.search.anyPh")}
+            autoComplete="off"
+            maxLength={80}
+            aria-describedby="patient-search-hint"
+            className="pr-9 pl-9"
+          />
+          {pending ? (
+            <Loader2 className="text-muted-foreground absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin" aria-label={t("patients.search.typing")} />
+          ) : text ? (
+            <button
+              type="button"
+              onClick={() => setText("")}
+              aria-label={t("patients.search.clear")}
+              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded p-1"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <p id="patient-search-hint" className="text-muted-foreground mb-6 text-xs">
+        {t("patients.search.anyHint")}
+      </p>
+      {searchable && problem ? (
         <p role="alert" className="text-destructive mb-6 text-sm">
           {problem}
         </p>
       ) : null}
-      {found ? (
+      {searchable && found ? (
         <>
           <p role="status" className="text-muted-foreground mb-3 text-sm">
             {found.total} {t("patients.search.found")}
@@ -205,7 +233,7 @@ export function PatientFilter({
       ) : null}
       {!patient || children ? (
         <FilterPanel label={t(patient ? "common.filters" : "common.searchFilters")} active={active}>
-          {patient ? null : <PatientSearch locale={locale} onPick={(found) => router.push(href(found.id))} />}
+          {patient ? null : <PatientSearch locale={locale} autoPick onPick={(found) => router.push(href(found.id))} />}
           {children}
         </FilterPanel>
       ) : null}

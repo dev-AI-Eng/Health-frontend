@@ -1,8 +1,15 @@
 /** Patients: finding one, their contact and their authorizations. */
 export const PEOPLE_COPY = {
   "patients.search.name": ["Nombre", "Name"],
+  "patients.search.any": ["Buscar paciente", "Find a patient"],
+  "patients.search.anyPh": ["Nombre, documento o celular", "Name, document or mobile"],
+  "patients.search.anyHint": [
+    "Escriba al menos dos letras o números: parte del nombre, del documento o del celular, sin +57. Los resultados aparecen mientras escribe.",
+    "Type at least two letters or digits: part of the name, the document or the mobile, without +57. Results appear as you type.",
+  ],
+  "patients.search.typing": ["Buscando…", "Searching…"],
   "patients.search.found": ["resultados", "results"],
-  "patients.search.first": ["Se muestran los primeros {n}. Escriba más del nombre para encontrar a los demás.", "Showing the first {n}. Type more of the name to find the rest."],
+  "patients.search.first": ["Se muestran los primeros {n}. Escriba más para encontrar a los demás.", "Showing the first {n}. Type more to find the rest."],
   "patients.choose": ["Elegir", "Choose"],
   "patients.search.namePh": ["Escriba el nombre", "Type the name"],
   "patients.search.documentPh": ["Escriba el documento", "Type the document"],
