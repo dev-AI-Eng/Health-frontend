@@ -228,22 +228,22 @@ test.describe("patients", () => {
     const [first] = (await ask(page.request, "/review/patients", { limit: 1 })).items;
     const typed = first.family_names.split(" ")[0].normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().slice(0, 4);
     await page.goto("/patients");
-    await page.getByLabel("Nombre").fill(typed);
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await page.getByLabel("Buscar paciente").fill(typed);
     await expect(page.getByText(/resultados/)).toBeVisible();
     await expect(page.getByRole("link", { name: `${first.given_names} ${first.family_names}` }).first()).toBeVisible();
     expect(page.url()).not.toContain(typed);
     await expect(page.locator("td.font-mono").first()).toContainText("*");
   });
 
-  test("a document typed with a space or a dash is refused in words, and the form stays", async ({ page }) => {
+  test("part of a document, typed in groups, finds its patient while typing", async ({ page }) => {
+    const [first] = (await ask(page.request, "/review/patients", { limit: 1 })).items;
+    const full = await ask(page.request, `/review/patients/${first.id}`);
+    // The masked number keeps its last digits: those, split in two, are what staff might type.
+    const tail = String(full.document_number_masked).replace(/\D/g, "");
+    test.skip(tail.length < 4, "no digits shown of this document");
     await page.goto("/patients");
-    for (const typed of ["1020 304 050", "AB-1234567"]) {
-      await page.getByLabel("Documento").fill(typed);
-      await page.getByRole("button", { name: "Buscar" }).click();
-      await expect(page.getByText(/no puede llevar espacios ni guiones/)).toBeVisible();
-      await expect(page.getByLabel("Documento")).toHaveValue(typed);
-    }
+    await page.getByLabel("Buscar paciente").fill(`${tail.slice(0, 2)} ${tail.slice(2)}`);
+    await expect(page.getByRole("link", { name: `${first.given_names} ${first.family_names}` }).first()).toBeVisible();
   });
 
   test("correct a detail, record an authorization, withdraw it", async ({ page }) => {
@@ -400,7 +400,7 @@ test.describe("the interface itself", () => {
   test("on a phone, a row's buttons are on the screen and the search waits behind one", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/appointments");
-    const name = page.getByLabel("Nombre");
+    const name = page.getByLabel("Buscar paciente");
     await expect(name).toBeHidden();
     // Whole, not only its edge: in a table to drag sideways it is outside.
     await expect(page.locator("tbody tr").first().getByRole("button", { name: "Historial" })).toBeInViewport({ ratio: 1 });

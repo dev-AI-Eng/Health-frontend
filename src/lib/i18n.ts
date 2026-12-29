@@ -694,10 +694,17 @@ export const COPY = {
   ],
   "chat.who": ["Paciente y cita", "Patient and appointment"],
   "chat.whoHint": [
-    "Elija la cita y envíe primero el mensaje de la clínica: las respuestas son sobre esa cita. También puede escribir un número.",
-    "Pick the appointment and send the clinic's message first: the replies are about that appointment. You can also type a number.",
+    "Envíe primero el mensaje de la clínica: las respuestas del paciente son sobre esta cita.",
+    "Send the clinic's message first: the patient's replies are about this appointment.",
   ],
-  "chat.typeNumber": ["Escribir un número de celular", "Type a mobile number"],
+  "chat.noAppointment": [
+    "Este paciente no tiene citas próximas. Sus mensajes se responden sin una cita.",
+    "This patient has no upcoming appointments. Their messages are answered without one.",
+  ],
+  "chat.stepClosed": [
+    "No aplica ahora: no hay opciones abiertas, o la cita ya está confirmada.",
+    "Does not apply now: no options are open, or the appointment is already confirmed.",
+  ],
   "chat.options": ["Responder con una opción", "Answer with an option"],
   "chat.appointment": ["Cita", "Appointment"],
   "chat.phone": ["Número del paciente", "Patient's number"],

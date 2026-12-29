@@ -20,9 +20,15 @@ async function somebody(page: Page): Promise<Row> {
   return one;
 }
 
+/** Type the name in the one search box (point 13); a list is narrowed as soon as one matches. */
 async function search(page: Page, patient: Row): Promise<void> {
-  await page.getByLabel("Nombre", { exact: true }).fill(fullName(patient));
-  await page.getByRole("button", { name: "Buscar" }).click();
+  await page.getByLabel("Buscar paciente").fill(fullName(patient));
+}
+
+/** In a form, the patient found is chosen with a click, never while staff are still typing. */
+async function choose(page: Page, patient: Row): Promise<void> {
+  await search(page, patient);
+  await page.getByRole("row").filter({ hasText: fullName(patient) }).getByRole("button", { name: "Elegir" }).first().click();
 }
 
 /** A free hour of a doctor, in the clinic's own days and times. */
@@ -63,7 +69,7 @@ test.describe("1 and 2: every list is searched and paged", () => {
       expect(decodeURIComponent(page.url())).not.toContain(patient.family_names.split(" ")[0]);
 
       await page.getByRole("link", { name: "Ver todos los pacientes" }).click();
-      await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("Buscar paciente")).toBeVisible();
     });
   }
 
@@ -117,7 +123,7 @@ test.describe("3 to 9: a new appointment", () => {
     const patient = await somebody(page);
     const at = await freeHour(page);
     await page.goto("/appointments/new");
-    await search(page, patient);
+    await choose(page, patient);
     await expect(page.getByRole("button", { name: "Cambiar de paciente" })).toBeVisible();
 
     await fill(page, { ...at, date: "2026-01-05" });
@@ -137,7 +143,7 @@ test.describe("3 to 9: a new appointment", () => {
 
     const href = await done.getByRole("link", { name: "Ver en Citas" }).getAttribute("href");
     await done.getByRole("button", { name: "Agendar otro paciente" }).click();
-    await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Buscar paciente")).toHaveValue("");
     await expect(page.getByLabel(/^Hora/)).toHaveValue("");
     await expect(page.getByLabel("Médico", { exact: true })).toHaveValue(at.doctor);
 
@@ -157,22 +163,38 @@ test.describe("10 to 12: the simulator", () => {
     await expect(page.getByLabel(/Número del paciente/)).toHaveValue("");
     await expect(page.getByLabel(/Mensaje del paciente/)).toHaveValue("");
 
-    // Somebody no other test writes as: two groups of dates last a day.
-    const picker = page.getByLabel("Paciente y cita");
-    const all = await picker.locator("option").evaluateAll((options) =>
-      options.map((one) => ({ value: (one as HTMLOptionElement).value, label: one.textContent ?? "" })),
+    // One search for the patient (point 23), then which of their appointments. Somebody no other
+    // test writes as: two groups of dates last a day.
+    const people: Row[] = (await ask(page.request, "/review/patients", { limit: 100 })).items;
+    const names = people.map(fullName);
+    const today = new Date().toISOString().slice(0, 10);
+    const upcoming: Row[] = (await ask(page.request, "/review/appointments", { date_from: today, limit: 100 })).items;
+    const candidates = upcoming.filter(
+      (one) =>
+        ["scheduled", "confirmed"].includes(one.status) &&
+        Date.parse(one.start) > Date.now() &&
+        !one.patient_name.includes("Fernando Ocampo") &&
+        names.filter((name) => name === one.patient_name).length === 1,
     );
     const answers = page.getByRole("group", { name: "Responder con una opción" });
     let offered = false;
-    for (const option of all.slice(1).filter((one) => !one.label.includes("Fernando Ocampo")).slice(0, 12)) {
-      await picker.selectOption(option.value);
+    for (const option of candidates.slice(0, 12)) {
+      await page.getByLabel("Buscar paciente").fill(option.patient_name);
+      await page.getByRole("row").filter({ hasText: option.patient_name }).getByRole("button", { name: "Elegir" }).first().click();
+      const picker = page.getByLabel("Cita", { exact: true });
+      await picker.selectOption(option.id);
+      // Who it is, before anything is sent (point 24).
+      await expect(page.getByText("Autorización", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Enviar el mensaje de la clínica" }).click();
       // Without consent, or with a number another patient shares, there is no message to answer.
       const again = answers.getByRole("button", { name: /Deseo reprogramar mi cita/ });
       const sent = await again.waitFor({ timeout: 8_000 }).then(() => true, () => false);
-      if (!sent) continue;
-      await expect(picker).toHaveValue(option.value);
-      await expect(page.getByRole("status").filter({ hasText: "Cita:" })).toContainText(option.label.split(" · ")[0]);
+      if (!sent) {
+        await page.getByRole("button", { name: "Cambiar de paciente" }).click();
+        continue;
+      }
+      await expect(picker).toHaveValue(option.id);
+      await expect(page.getByRole("status").filter({ hasText: "Cita:" })).toContainText(option.patient_name);
       await again.click();
       const more = answers.getByRole("button", { name: /^6 · Otras fechas disponibles/ });
       await expect(more.or(page.getByText(/Escalado a una persona/)).first()).toBeVisible({ timeout: 20_000 });

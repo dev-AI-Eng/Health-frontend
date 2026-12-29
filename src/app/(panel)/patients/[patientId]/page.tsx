@@ -18,6 +18,7 @@ import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
 import { isAdmin } from "@/lib/session";
+import { SendMessage } from "@/components/send-message";
 import { dayHref, dayTime, plainDate, stamp } from "@/lib/when";
 
 /** Rendered per request: consents and appointments change under it. */
@@ -239,6 +240,14 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     <StatusBadge status={appointment.status} locale={locale} />
+                    {["scheduled", "confirmed"].includes(appointment.status) && new Date(appointment.start) > new Date() ? (
+                      <SendMessage
+                        appointmentId={appointment.id}
+                        patientId={patient.id}
+                        label={`${when.format(new Date(appointment.start))} · ${appointment.doctor_name}`}
+                        locale={locale}
+                      />
+                    ) : null}
                     <Link href={dayHref(appointment.start)} className="text-primary text-xs font-medium underline-offset-4 hover:underline">
                       {t("patient.appt.open")}
                     </Link>

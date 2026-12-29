@@ -31,8 +31,8 @@ async function authorize(page: Page, patient: string, purpose: string): Promise<
 }
 
 async function choose(page: Page, patient: Row): Promise<void> {
-  await page.getByLabel("Nombre", { exact: true }).fill(fullName(patient));
-  await page.getByRole("button", { name: "Buscar" }).click();
+  await page.getByLabel("Buscar paciente").fill(fullName(patient));
+  await page.getByRole("row").filter({ hasText: fullName(patient) }).getByRole("button", { name: "Elegir" }).first().click();
 }
 
 /** Open a dialog by its button, and send it. */

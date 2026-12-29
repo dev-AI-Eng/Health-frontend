@@ -1,12 +1,10 @@
 
 import { ConversationSimulator } from "@/components/conversation";
-import { ApiFailure, PageHeading } from "@/components/page";
+import { PageHeading } from "@/components/page";
 import { simulateClinicMessage, simulateTurn } from "@/lib/actions";
-import { listAppointments } from "@/lib/api";
-import { type CopyKey, translator } from "@/lib/i18n";
-import { load } from "@/lib/load";
+import { translator } from "@/lib/i18n";
 import { currentLocale } from "@/lib/locale";
-import { dayPart, dayTime } from "@/lib/when";
+import { requireSession } from "@/lib/session";
 
 /** Rendered per request: each turn reads live appointment state. */
 export const dynamic = "force-dynamic";
@@ -24,19 +22,8 @@ export const dynamic = "force-dynamic";
  * the drafts, the findings and the verified facts are on screen too.
  */
 export default async function ConversationPage() {
-  const locale = await currentLocale();
+  const [locale] = await Promise.all([currentLocale(), requireSession()]);
   const t = translator(locale);
-
-  // ponytail: the next 200 appointments; a search by patient when a clinic's list outgrows it.
-  const result = await load("conversation", (clinic) =>
-    listAppointments(clinic.id, { date_from: dayPart(new Date()), limit: 200 }),
-  );
-
-  if (!result.ok) {
-    return <ApiFailure detail={result.spanish} requestId={result.requestId} locale={locale} />;
-  }
-
-  const when = dayTime(locale);
 
   return (
     <>
@@ -46,28 +33,20 @@ export default async function ConversationPage() {
         action={simulateTurn}
         clinicAction={simulateClinicMessage}
         locale={locale}
-        candidates={result.data.items
-          .filter((one) => ["scheduled", "confirmed"].includes(one.status) && new Date(one.start) > new Date())
-          .map((one) => ({
-            id: one.id,
-            patientId: one.patient_id,
-            label: `${one.patient_name} · ${when.format(new Date(one.start))} · ${one.doctor_name} · ${t(`status.${one.status}` as CopyKey)}`,
-          }))}
         // The words a patient would send at each step of the reschedule, so the
         // whole flow can be walked with buttons: the first group, other dates,
         // the second group, cancelling, choosing, confirming.
         flow={[
           { message: "Quiero otra fecha", label: t("chat.flow.ask") },
-          { message: "6", label: t("chat.flow.other") },
-          { message: "7", label: t("chat.flow.cancel") },
-          { message: "2", label: t("chat.flow.pickNumber") },
-          { message: "la segunda", label: t("chat.flow.pickWords") },
-          { message: "Sí, confirmo", label: t("chat.flow.confirm") },
+          { message: "6", label: t("chat.flow.other"), answersOptions: true },
+          { message: "7", label: t("chat.flow.cancel"), answersOptions: true },
+          { message: "2", label: t("chat.flow.pickNumber"), answersOptions: true },
+          { message: "la segunda", label: t("chat.flow.pickWords"), answersOptions: true },
+          { message: "Sí, confirmo", label: t("chat.flow.confirm"), confirms: true },
         ]}
         labels={{
           who: t("chat.who"),
           whoHint: t("chat.whoHint"),
-          typeNumber: t("chat.typeNumber"),
           phonePlaceholder: t("patients.search.phonePh"),
           options: t("chat.options"),
           appointment: t("chat.appointment"),
@@ -101,6 +80,9 @@ export default async function ConversationPage() {
           noPatient: t("chat.noPatient"),
           resolved: t("chat.resolved"),
           waiting: t("chat.waiting"),
+          noAppointment: t("chat.noAppointment"),
+          changePatient: t("book.changePatient"),
+          stepClosed: t("chat.stepClosed"),
         }}
       />
     </>

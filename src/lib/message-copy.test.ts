@@ -32,15 +32,16 @@ test("what an import did is said whole in English", () => {
   const saved = " Las columnas quedaron guardadas para el próximo archivo con esta forma.";
   assert.equal(
     englishMessage(
-      "Se crearon 3 registro(s) y se reemplazaron 2 que ya existían. Lo que se había cambiado a mano en ellos desde " +
-        `la última importación se perdió. Las filas por revisar no se guardaron.${saved}`,
+      "Se importaron 6 pacientes, 1 médico, 20 horarios y 6 citas. 2 filas con errores no se importaron. 3 registro(s) " +
+        `ya existían y se reemplazaron con los datos del archivo; lo que se había corregido a mano en ellos se perdió.${saved}`,
     ),
-    "3 record(s) created and 2 existing one(s) replaced. What had been changed by hand in them since the last import " +
-      "was lost. The rows still to review were not saved. The columns were saved for the next file of this shape.",
+    "Imported 6 patients, 1 doctor, 20 schedules and 6 appointments. 2 row(s) with errors were not imported. 3 record(s) " +
+      "already existed and were replaced with the file's data; what had been corrected by hand in them was lost. " +
+      "The columns were saved for the next file of this shape.",
   );
   assert.equal(
-    englishMessage(`No se guardó nada: todas las filas están por revisar o se excluyeron.${saved}`),
-    "Nothing was saved: every row is still to review or was excluded. The columns were saved for the next file of this shape.",
+    englishMessage("No se importó nada: todas las filas están por revisar o se excluyeron. 1 fila con errores no se importaron."),
+    "Nothing was imported: every row is still to review or was excluded. 1 row(s) with errors were not imported.",
   );
 });
 

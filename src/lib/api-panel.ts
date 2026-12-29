@@ -124,6 +124,21 @@ export interface Invitation {
   activation_expires_at: string;
 }
 
+/** The message a Send button would send now, and every reason it may not (points 24 and 25). */
+export interface MessagePreview {
+  appointment_id: string;
+  /** first, 48h or 24h. */
+  kind: string;
+  text: string | null;
+  refusals: string[];
+}
+
+export const previewAppointmentMessage = (clinicId: string, appointmentId: string) =>
+  get<MessagePreview>(`/review/appointments/${appointmentId}/message`, { clinicId });
+
+export const sendAppointmentMessage = (clinicId: string, appointmentId: string) =>
+  post<{ appointment_id: string; kind: string; text: string }>(`/review/appointments/${appointmentId}/message`, { clinicId });
+
 /** A day off, or hours added on one date, for one doctor (the client's point 20). */
 export const addDoctorException = (
   clinicId: string,

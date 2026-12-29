@@ -24,6 +24,8 @@ import {
 import {
   type ConversationTurn,
   correctRow,
+  getPatient,
+  type PatientDetail,
   findSlots,
   recordAttendance,
   runConversationTurn,
@@ -34,6 +36,9 @@ import {
   correctPatient,
   getHistory,
   type HistoryEntry,
+  type MessagePreview,
+  previewAppointmentMessage,
+  sendAppointmentMessage,
   type PatientContact,
   recordConsent,
   revealContact,
@@ -270,6 +275,36 @@ const sender = (form: FormData) => {
   const patient = optional(form, "patient_id");
   return patient ? { patient_id: patient } : { sender_phone: required(form, "sender_phone", "el número del paciente") };
 };
+
+/** One patient's file, for a screen that has to show who before acting (point 24). Audited. */
+export async function patientFile(patientId: string): Promise<{ ok: true; message: string; patient: PatientDetail } | Refused> {
+  return attempt("No se pudo abrir la ficha del paciente.", async ({ clinic }) => ({
+    ok: true as const,
+    message: "",
+    patient: await getPatient(clinic.id, patientId),
+  }));
+}
+
+/** The patient, and the message a Send button would send for this appointment and why not. */
+export async function messagePreview(
+  appointmentId: string,
+  patientId: string,
+): Promise<{ ok: true; message: string; preview: MessagePreview; patient: PatientDetail } | Refused> {
+  return attempt("No se pudo preparar el mensaje.", async ({ clinic }) => {
+    const [preview, patient] = await Promise.all([
+      previewAppointmentMessage(clinic.id, appointmentId),
+      getPatient(clinic.id, patientId),
+    ]);
+    return { ok: true as const, message: "", preview, patient };
+  });
+}
+
+export async function sendMessage(appointmentId: string): Promise<ActionResult> {
+  return attempt("No se pudo enviar el mensaje.", async ({ clinic }) => {
+    await sendAppointmentMessage(clinic.id, appointmentId);
+    return done("Mensaje enviado por WhatsApp. Queda registrado quién lo envió.");
+  });
+}
 
 type TurnResult = { ok: true; message: string; turn: ConversationTurn } | Refused;
 

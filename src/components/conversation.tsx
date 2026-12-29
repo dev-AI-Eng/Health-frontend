@@ -22,28 +22,23 @@ import { cn } from "cn";
 
 import { SelectField } from "@/components/fields";
 import { Empty, StatusBadge } from "@/components/page";
+import { PatientChosen, PatientSearch } from "@/components/patients";
+import { PatientSummary } from "@/components/send-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { ConversationTurn } from "@/lib/api-import";
+import { patientFile } from "@/lib/actions";
+import type { ConversationTurn, PatientDetail } from "@/lib/api-import";
 import type { ActionResult } from "@/lib/action-result";
-import type { Locale } from "@/lib/i18n";
+import { type CopyKey, type Locale, translator } from "@/lib/i18n";
 import { optionsOf } from "@/lib/match";
 import { stamp } from "@/lib/when";
-
-/** An appointment to simulate, with whose it is. */
-export interface Candidate {
-  id: string;
-  patientId: string;
-  label: string;
-}
 
 export interface ChatLabels {
   who: string;
   whoHint: string;
-  typeNumber: string;
   phonePlaceholder: string;
   options: string;
   appointment: string;
@@ -77,6 +72,9 @@ export interface ChatLabels {
   noPatient: string;
   resolved: string;
   waiting: string;
+  noAppointment: string;
+  changePatient: string;
+  stepClosed: string;
 }
 
 /** Messages a reviewer is likely to want to try, in the Spanish a patient writes. */
@@ -93,6 +91,10 @@ const EXAMPLES: readonly string[] = [
 export interface FlowStep {
   message: string;
   label: string;
+  /** An answer to numbered options: it applies only while the last message offered some. */
+  answersOptions?: boolean;
+  /** A confirmation: it no longer applies once the appointment is confirmed. */
+  confirms?: boolean;
 }
 
 type Outcome = { turn: ConversationTurn } | { error: string } | null;
@@ -101,7 +103,6 @@ export function ConversationSimulator({
   action,
   clinicAction,
   labels,
-  candidates,
   flow,
   locale,
 }: {
@@ -109,31 +110,63 @@ export function ConversationSimulator({
   /** Sends the message the clinic opens the conversation with. */
   clinicAction: (form: FormData) => Promise<ActionResult & { turn?: ConversationTurn }>;
   labels: ChatLabels;
-  candidates: readonly Candidate[];
   flow: readonly FlowStep[];
   locale: Locale;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [phone, setPhone] = useState("");
+  // One search for the patient (the client's point 23), then their file, shown before anything
+  // is sent (point 24), and which of their appointments the conversation is about.
+  const [patient, setPatient] = useState<PatientDetail | null>(null);
   const [chosen, setChosen] = useState("");
-  const candidate = candidates.find((one) => one.id === chosen);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [pending, start] = useTransition();
+  const t = translator(locale);
+  const upcoming = (patient?.appointments ?? []).filter(
+    (one) => ["scheduled", "confirmed"].includes(one.status) && new Date(one.start) > new Date(),
+  );
+  const when = stamp(locale);
+
+  function open(found: { id: string }) {
+    setOutcome(null);
+    start(async () => {
+      const answer = await patientFile(found.id);
+      if (!answer.ok) {
+        setOutcome({ error: answer.message });
+        return;
+      }
+      setPatient(answer.patient);
+      const next = answer.patient.appointments.find(
+        (one) => ["scheduled", "confirmed"].includes(one.status) && new Date(one.start) > new Date(),
+      );
+      setChosen(next?.id ?? "");
+    });
+  }
 
   function submit(formData: FormData, send = action) {
-    if (candidate) {
-      formData.set("patient_id", candidate.patientId);
-      formData.set("appointment_id", candidate.id);
+    if (patient) {
+      formData.set("patient_id", patient.id);
+      if (chosen) formData.set("appointment_id", chosen);
     }
     start(async () => {
       const result = await send(formData);
       setOutcome(result.ok && result.turn ? { turn: result.turn } : { error: result.message });
-      // Moving an appointment makes a new one: the list follows it.
-      if (candidate && result.turn?.appointment) setChosen(result.turn.appointment.id);
-      if (candidate) router.refresh();
+      if (!patient) return;
+      // Moving an appointment makes a new one, and a confirmation changes its status: the
+      // file is read again so the list and the details follow.
+      const fresh = await patientFile(patient.id);
+      if (fresh.ok) setPatient(fresh.patient);
+      if (result.turn?.appointment) setChosen(result.turn.appointment.id);
+      router.refresh();
     });
   }
+
+  // Point 27: once a step no longer applies, its button is greyed out.
+  const last = outcome && "turn" in outcome ? outcome.turn : null;
+  const optionsOpen = last ? optionsOf(last.outbound_text).length > 0 : false;
+  const confirmed = last?.appointment?.status === "confirmed";
+  const closed = (step: FlowStep) => (step.answersOptions && !optionsOpen) || (step.confirms && confirmed);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -157,18 +190,50 @@ export function ConversationSimulator({
         <CardContent>
           {/* Not a form action: React empties the form after one, and the choice has to stay. */}
           <form onSubmit={onSubmit} className="grid gap-4">
-            <SelectField
-              label={labels.who}
-              hint={labels.whoHint}
-              value={chosen}
-              onChange={(event) => {
-                setChosen(event.target.value);
-                setOutcome(null);
-              }}
-              disabled={pending}
-              options={[{ value: "", label: labels.typeNumber }, ...candidates.map((one) => ({ value: one.id, label: one.label }))]}
-            />
-            {candidate ? null : (
+            <div className="grid gap-2">
+              <p className="text-sm font-medium">{labels.who}</p>
+              {patient ? (
+                <>
+                  <PatientChosen patient={patient}>
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      disabled={pending}
+                      onClick={() => {
+                        setPatient(null);
+                        setChosen("");
+                        setOutcome(null);
+                      }}
+                    >
+                      {labels.changePatient}
+                    </Button>
+                  </PatientChosen>
+                  <PatientSummary patient={patient} locale={locale} />
+                  {upcoming.length === 0 ? (
+                    <p className="text-muted-foreground text-xs">{labels.noAppointment}</p>
+                  ) : (
+                    <SelectField
+                      label={labels.appointment}
+                      hint={labels.whoHint}
+                      value={chosen}
+                      onChange={(event) => {
+                        setChosen(event.target.value);
+                        setOutcome(null);
+                      }}
+                      disabled={pending}
+                      options={upcoming.map((one) => ({
+                        value: one.id,
+                        label: `${when.format(new Date(one.start))} · ${one.doctor_name} · ${t(`status.${one.status}` as CopyKey)}`,
+                      }))}
+                    />
+                  )}
+                </>
+              ) : (
+                <PatientSearch locale={locale} onPick={open} />
+              )}
+            </div>
+            {patient ? null : (
             <div className="grid gap-1.5">
               <Label htmlFor="sender_phone">{labels.phone}</Label>
               <Input
@@ -256,9 +321,9 @@ export function ConversationSimulator({
                 <button
                   key={step.label}
                   type="button"
-                  disabled={pending}
+                  disabled={pending || closed(step)}
                   onClick={() => setText(step.message)}
-                  title={step.message}
+                  title={closed(step) ? labels.stepClosed : step.message}
                   className="hover:bg-accent rounded-md border px-2 py-1 text-xs transition-colors disabled:opacity-50"
                 >
                   {step.label}

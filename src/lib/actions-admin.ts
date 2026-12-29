@@ -110,7 +110,7 @@ export async function addException(form: FormData): Promise<ActionResult> {
     const left = added.appointments_on_that_day;
     return done(
       left > 0
-        ? `Excepción agregada. Ese día tiene ${left} ${left === 1 ? "cita" : "citas"}: aparecen en el mes del médico como fuera de horario, para moverlas.`
+        ? `Excepción agregada. Citas que ya tiene ese día: ${left}. Aparecen en el mes del médico como fuera de horario, para moverlas.`
         : "Excepción agregada. Los horarios disponibles ya la tienen en cuenta.",
     );
   });

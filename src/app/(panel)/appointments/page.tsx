@@ -7,6 +7,7 @@ import { LiveUpdates } from "@/components/live";
 import { ApiFailure, Empty, PageHeading, StatusBadge } from "@/components/page";
 import { pageOf, Pager } from "@/components/pager";
 import { PatientFilter } from "@/components/patients";
+import { SendMessage } from "@/components/send-message";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -160,7 +161,17 @@ export default async function AppointmentsPage({
                     </div>
                   </TableCell>
                   <TableCell>
-                    <AppointmentActions appointment={appointment} doctors={doctors} locations={locations} locale={locale} />
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {["scheduled", "confirmed"].includes(appointment.status) && new Date(appointment.start) > new Date() ? (
+                        <SendMessage
+                          appointmentId={appointment.id}
+                          patientId={appointment.patient_id}
+                          label={`${when.format(new Date(appointment.start))} · ${appointment.doctor_name}`}
+                          locale={locale}
+                        />
+                      ) : null}
+                      <AppointmentActions appointment={appointment} doctors={doctors} locations={locations} locale={locale} />
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

@@ -35,6 +35,7 @@ const FIELDS: Record<string, string> = {
   "el teléfono de la clínica": "The clinic's phone number",
   "el tema": "The topic",
   "el tipo de cita": "The appointment type",
+  "el tipo de excepción": "The exception kind",
   "el título": "The title",
   "la autorización": "The authorization",
   "la cirugía": "The surgery",
@@ -167,6 +168,12 @@ const SENTENCES: Record<string, string> = {
   "Datos del documento guardados.": "Document details saved.",
   "No se pudo eliminar el documento.": "The document could not be deleted.",
   "Documento eliminado.": "Document deleted.",
+  "No se pudo abrir la ficha del paciente.": "The patient's file could not be opened.",
+  "No se pudo preparar el mensaje.": "The message could not be prepared.",
+  "No se pudo enviar el mensaje.": "The message could not be sent.",
+  "Mensaje enviado por WhatsApp. Queda registrado quién lo envió.": "Message sent by WhatsApp. Who sent it is recorded.",
+  "No se pudo agregar la excepción.": "The exception could not be added.",
+  "Excepción agregada. Los horarios disponibles ya la tienen en cuenta.": "Exception added. The free times already take it into account.",
 };
 
 /** The sentences with a name in them. */
@@ -179,19 +186,37 @@ const NAMED: ReadonlyArray<readonly [RegExp, string]> = [
   ],
   [/^Chequeo programado para (.+)\.$/, "Check-in scheduled for $1."],
   [/^Documento vinculado a (.+)\.$/, "Document linked to $1."],
+  [
+    /^Excepción agregada\. Citas que ya tiene ese día: (.+)\. Aparecen en el mes del médico como fuera de horario, para moverlas\.$/,
+    "Exception added. Appointments already on that day: $1. They appear in the doctor's month as outside hours, to be moved.",
+  ],
 ];
 
-/** What an import did, which the API writes (`commit` in its onboarding routes) in up to four pieces. */
-const IMPORTED: ReadonlyArray<readonly [RegExp, string]> = [
-  [/^Se crearon (\d+) registro\(s\)/, "$1 record(s) created"],
+/** The kinds of record an import names (`_RECORD_NOUNS` in the API's onboarding routes). */
+const NOUNS: Record<string, string> = {
+  paciente: "patient",
+  pacientes: "patients",
+  médico: "doctor",
+  médicos: "doctors",
+  especialidad: "specialty",
+  especialidades: "specialties",
+  horario: "schedule",
+  horarios: "schedules",
+  cita: "appointment",
+  citas: "appointments",
+};
+
+const importedList = (_: string, list: string) =>
+  `Imported ${list.replace(/(\d+) (\p{L}+)/gu, (_whole, n: string, noun: string) => `${n} ${NOUNS[noun] ?? noun}`).replace(" y ", " and ")}.`;
+
+/** What an import did, which the API writes (`_commit_summary` in its onboarding routes) in up to four pieces. */
+const IMPORTED: ReadonlyArray<readonly [RegExp, string | ((...found: string[]) => string)]> = [
+  [/^Se importaron ([^.]+)\./, importedList],
+  [/^No se importó nada: todas las filas están por revisar o se excluyeron\./, "Nothing was imported: every row is still to review or was excluded."],
+  [/ (\d+) filas? con errores no se importaron\./, " $1 row(s) with errors were not imported."],
   [
-    / y se reemplazaron (\d+) que ya existían\. Lo que se había cambiado a mano en ellos desde la última importación se perdió/,
-    " and $1 existing one(s) replaced. What had been changed by hand in them since the last import was lost",
-  ],
-  [/ Las filas por revisar no se guardaron\./, " The rows still to review were not saved."],
-  [
-    /^No se guardó nada: todas las filas están por revisar o se excluyeron\./,
-    "Nothing was saved: every row is still to review or was excluded.",
+    / (\d+) registro\(s\) ya existían y se reemplazaron con los datos del archivo; lo que se había corregido a mano en ellos se perdió\./,
+    " $1 record(s) already existed and were replaced with the file's data; what had been corrected by hand in them was lost.",
   ],
   [/ Las columnas quedaron guardadas para el próximo archivo con esta forma\./, " The columns were saved for the next file of this shape."],
 ];
@@ -202,5 +227,8 @@ export function englishMessage(message: string): string {
   if (Object.hasOwn(SENTENCES, message)) return SENTENCES[message];
   const named = NAMED.find(([shape]) => shape.test(message));
   if (named) return message.replace(named[0], named[1]);
-  return IMPORTED.reduce((text, [piece, english]) => text.replace(piece, english), message);
+  return IMPORTED.reduce(
+    (text, [piece, english]) => (typeof english === "string" ? text.replace(piece, english) : text.replace(piece, english)),
+    message,
+  );
 }
