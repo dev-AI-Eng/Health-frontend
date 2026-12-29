@@ -17,6 +17,7 @@
  * type one would invite a field that does not exist.
  */
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
@@ -101,6 +102,11 @@ export interface ReviewLabels {
   conflicts: string;
   nothingWritten: string;
   viewRows: string;
+  warnings: string;
+  seeErrors: string;
+  errorsNotImported: string;
+  viewImported: string;
+  confirmOverwrite: string;
 }
 
 type SessionAction = (form: FormData) => Promise<ImportResult<ImportSession>>;
@@ -525,6 +531,8 @@ export function ImportReview({
                 type="button"
                 disabled={pending || !validation.can_commit}
                 onClick={() => {
+                  // A record staff corrected by hand is replaced by the file's: asked first (point 8).
+                  if ((validation.replaces_existing ?? 0) > 0 && !window.confirm(labels.confirmOverwrite)) return;
                   const form = new FormData();
                   form.set("session_id", sessionId);
                   run(commit, form, setCommitted);
@@ -568,6 +576,31 @@ export function ImportReview({
                 ))}
               </div>
 
+              {/* The rows with errors are listed right below this card (point 12a). */}
+              {validation.sheets.some((sheet) => sheet.review_rows + sheet.invalid_rows > 0) ? (
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <span className="text-muted-foreground">{labels.errorsNotImported}</span>
+                  <a href="#errores" className="text-primary font-medium underline-offset-4 hover:underline">
+                    {labels.seeErrors} (
+                    {validation.sheets.reduce((n, sheet) => n + sheet.review_rows + sheet.invalid_rows, 0)})
+                  </a>
+                </p>
+              ) : null}
+
+              {validation.warnings && validation.warnings.length > 0 ? (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <AlertCircle className="size-4" />
+                    {labels.warnings}
+                  </p>
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {validation.warnings.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               {/* Exactly what `commit` will refuse on. The milestone's exit
                   criterion, so it is shown verbatim rather than summarised. */}
               {validation.blocking.length > 0 ? (
@@ -610,6 +643,13 @@ export function ImportReview({
                 {labels.committed}
               </p>
               <p className="mt-1 text-sm">{committed.message}</p>
+              <Link
+                href="/patients"
+                className="bg-primary text-primary-foreground mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium"
+              >
+                {labels.viewImported}
+                <ChevronRight className="size-4" />
+              </Link>
               <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
                 {(
                   [

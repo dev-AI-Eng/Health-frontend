@@ -2,10 +2,16 @@ import Link from "next/link";
 import { ArrowLeft, FileSearch, FileSpreadsheet, ListChecks } from "lucide-react";
 
 import { ApiFailure, PageHeading } from "@/components/page";
+import { ImportErrors, ImportSteps } from "@/components/import-errors";
 import { ImportReview } from "@/components/import-review";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { getImportSession, listCanonicalFields } from "@/lib/api-import";
+import {
+  getImportSession,
+  listCanonicalFields,
+  listImportErrors,
+  listImportRows,
+} from "@/lib/api-import";
 import { answerStructure, commit, correctMapping, validate } from "@/lib/import-actions";
 import { translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
@@ -37,6 +43,20 @@ export default async function ImportSessionPage({
   const { session, fields } = result.data;
   const totalRows = session.sheets.reduce((sum, sheet) => sum + sheet.total_rows, 0);
 
+  // Once every row has been checked, the rows with errors are shown on this page rather
+  // than behind a link (the client's point 12a). Both reads are audited by the API.
+  const checked = ["validated", "needs_review", "committed"].includes(session.status);
+  const errors = checked
+    ? await load("import/errors", async (clinic) => {
+        const [lines, review, invalid] = await Promise.all([
+          listImportErrors(clinic.id, sessionId),
+          listImportRows(clinic.id, sessionId, { status: "review", limit: 500 }),
+          listImportRows(clinic.id, sessionId, { status: "invalid", limit: 500 }),
+        ]);
+        return { lines, rows: [...review, ...invalid] };
+      })
+    : null;
+
   return (
     <div className="max-w-5xl">
       <Link
@@ -48,6 +68,8 @@ export default async function ImportSessionPage({
       </Link>
 
       <PageHeading title={session.filename} subtitle={t("import.subtitle")} />
+
+      {session.status !== "committed" ? <ImportSteps t={t} /> : null}
 
       <Card className="mb-6">
         <CardContent className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
@@ -167,8 +189,19 @@ export default async function ImportSessionPage({
           conflicts: t("import.conflicts"),
           nothingWritten: t("import.nothingWritten"),
           viewRows: t("import.viewRows"),
+          warnings: t("import.warnings"),
+          seeErrors: t("import.seeErrors"),
+          errorsNotImported: t("import.errorsNotImported"),
+          viewImported: t("import.viewImported"),
+          confirmOverwrite: t("import.confirmOverwrite"),
         }}
       />
+
+      {errors === null ? null : errors.ok ? (
+        <ImportErrors sessionId={sessionId} lines={errors.data.lines} rows={errors.data.rows} t={t} />
+      ) : (
+        <ApiFailure detail={errors.spanish} requestId={errors.requestId} locale={locale} />
+      )}
     </div>
   );
 }

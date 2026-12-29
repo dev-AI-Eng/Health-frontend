@@ -259,6 +259,48 @@ export const COPY = {
   // ---------------------------------------------------- M1: the importer
   "nav.import": ["Importar", "Import"],
   "import.title": ["Importar datos", "Import data"],
+  "import.stepsTitle": ["Cómo funciona", "How it works"],
+  "import.step1": ["Suba el archivo de la clínica (Excel o CSV).", "Upload the clinic's file (Excel or CSV)."],
+  "import.step2": [
+    "Revise a qué dato corresponde cada columna y responda las preguntas.",
+    "Check which field each column is and answer the questions.",
+  ],
+  "import.step3": [
+    "Pulse «Revisar todas las filas»: verá cada fila con error, con su hoja, fila, columna y motivo.",
+    "Press \"Review all rows\": every row with an error appears, with its sheet, row, column and reason.",
+  ],
+  "import.step4": [
+    "Corrija lo que haga falta y pulse «Importar». Solo entonces se guardan los datos.",
+    "Fix what is needed and press \"Import\". Only then is anything saved.",
+  ],
+  "import.onHold": [
+    "Hasta el último paso, los datos quedan en espera: no se guarda nada en la clínica.",
+    "Until the last step the data is on hold: nothing is saved in the clinic.",
+  ],
+  "import.warnings": ["Revise antes de importar", "Check before importing"],
+  "import.errorCount": ["{n} fila(s) con errores", "{n} row(s) with errors"],
+  "import.errorSplit": ["{review} por revisar, {invalid} rechazada(s)", "{review} to review, {invalid} rejected"],
+  "import.errorsNotImported": [
+    "Las filas con errores no se importarán, y el agente no escribirá a esos pacientes, hasta que se corrijan.",
+    "Rows with errors will not be imported, and the agent will not write to those patients, until they are fixed.",
+  ],
+  "import.seeErrors": ["Ver los errores", "See the errors"],
+  "import.errorsTitle": ["Filas con errores", "Rows with errors"],
+  "import.errorsHint": [
+    "Corrija cada fila con «Corregir», o descargue la lista, corrija el archivo de la clínica y súbalo de nuevo.",
+    "Fix each row with \"Fix\", or download the list, correct the clinic's file and upload it again.",
+  ],
+  "import.downloadErrors": ["Descargar errores en Excel", "Download errors in Excel"],
+  "import.col.sheet": ["Hoja", "Sheet"],
+  "import.col.value": ["Valor encontrado", "Value found"],
+  "import.col.reason": ["Motivo", "Reason"],
+  "import.wholeRow": ["Toda la fila", "Whole row"],
+  "import.noErrors": ["No hay filas con errores.", "There are no rows with errors."],
+  "import.viewImported": ["Ver datos importados", "View imported data"],
+  "import.confirmOverwrite": [
+    "Algunos pacientes ya existen. Si importa, sus datos se reemplazan con los del archivo, incluido lo que el personal haya corregido a mano. ¿Importar de todos modos?",
+    "Some patients already exist. Importing replaces their data with the file's, including anything staff corrected by hand. Import anyway?",
+  ],
   "import.subtitle": [
     "Suba el archivo que la clínica ya usa. Nada se guarda hasta que una persona lo apruebe.",
     "Upload the file the clinic already keeps. Nothing is saved until a person approves it.",

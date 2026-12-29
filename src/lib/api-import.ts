@@ -88,6 +88,10 @@ export interface ImportValidation {
   /** Exactly what `commit` will refuse on. This is M1's exit criterion. */
   blocking: string[];
   tolerated?: string[];
+  /** Rows that will import but need attention first: no mobile, or a record replaced. */
+  warnings?: string[];
+  /** Patients the clinic already has that this import would replace; asked about first. */
+  replaces_existing?: number;
 }
 
 export interface ImportCommit {
@@ -98,11 +102,15 @@ export interface ImportCommit {
   updated?: Record<string, number>;
   skipped: Record<string, number>;
   conflicts?: string[];
+  /** New and replaced records per kind: patient, doctor, specialty, availability, appointment. */
+  imported?: Record<string, number>;
   message: string;
 }
 
 /** One staged row, with the reason it needs a person if it does. */
 export interface ImportRow {
+  /** Which sheet of the workbook the row is on. */
+  sheet?: string;
   row_number: number;
   status: string;
   values: Record<string, string | null>;
@@ -110,6 +118,17 @@ export interface ImportRow {
   cells: Record<string, string>;
   errors: string[];
   reviews: string[];
+}
+
+/** One problem that keeps a row out of the import: sheet, row, column, value and reason. */
+export interface ImportErrorLine {
+  sheet: string;
+  row_number: number;
+  /** The file's own heading, or null when the reason is the whole row's. */
+  column: string | null;
+  value: string;
+  status: string;
+  reason: string;
 }
 
 /** A stored per-clinic mapping, reused when a file of the same shape arrives. */
@@ -174,6 +193,10 @@ export const answerStructureQuestion = (
 
 export const validateImport = (clinicId: string, sessionId: string) =>
   post<ImportValidation>(`/onboarding/uploads/${sessionId}/validate`, { clinicId });
+
+/** Every row that will not import, one line per problem. */
+export const listImportErrors = (clinicId: string, sessionId: string) =>
+  get<ImportErrorLine[]>(`/onboarding/uploads/${sessionId}/errors`, { clinicId });
 
 export const commitImport = (clinicId: string, sessionId: string) =>
   post<ImportCommit>(`/onboarding/uploads/${sessionId}/commit`, { clinicId });

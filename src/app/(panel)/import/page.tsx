@@ -1,6 +1,7 @@
 import { FileSpreadsheet, Info } from "lucide-react";
 
 import { ApiFailure, Empty, PageHeading } from "@/components/page";
+import { ImportSteps } from "@/components/import-errors";
 import { ImportUpload } from "@/components/import-upload";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,8 @@ export default async function ImportPage() {
   return (
     <div className="max-w-3xl">
       <PageHeading title={t("import.title")} subtitle={t("import.subtitle")} />
+
+      <ImportSteps t={t} />
 
       <ImportUpload
         action={upload}
