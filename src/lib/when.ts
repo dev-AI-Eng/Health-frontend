@@ -18,6 +18,16 @@ export const stamp = (locale: Locale) =>
     day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true, timeZone,
   });
 
+/**
+ * A calendar date with no time, such as a birth date ("1988-03-14"). JavaScript reads it as
+ * midnight UTC, which in Bogotá is still the evening before, so it is shown in UTC: the day
+ * the clinic wrote, never one earlier.
+ */
+export const calendarDay = (locale: Locale) =>
+  new Intl.DateTimeFormat(intlLocale(locale), {
+    day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
+  });
+
 /** What the native date input wants: 2027-01-08. */
 export const dayPart = (moment: Date): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone }).format(moment);

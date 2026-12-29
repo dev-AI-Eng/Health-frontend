@@ -13,11 +13,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { listDocuments } from "@/lib/api";
-import { intlLocale, translator, type CopyKey } from "@/lib/i18n";
+import { translator, type CopyKey } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
 import { currentRole } from "@/lib/session";
-import { stamp } from "@/lib/when";
+import { calendarDay, stamp } from "@/lib/when";
 
 /** Rendered per request: documents are uploaded, read and linked over time. */
 export const dynamic = "force-dynamic";
@@ -45,12 +45,7 @@ export default async function DocumentsPage() {
   }
   const documents = result.data;
   const when = stamp(locale);
-  const day = new Intl.DateTimeFormat(intlLocale(locale), {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "America/Bogota",
-  });
+  const day = calendarDay(locale);
   const kindLabel = (k: string) => (KINDS.includes(k) ? t(`documents.kind.${k}` as CopyKey) : k);
   const statusLabel = (s: string) =>
     STATUSES.includes(s) ? t(`documents.status.${s}` as CopyKey) : s;

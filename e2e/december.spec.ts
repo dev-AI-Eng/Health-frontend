@@ -169,8 +169,12 @@ test.describe("10 to 12: the simulator", () => {
     }
     expect(offered, "no patient was offered two groups of dates").toBe(true);
 
+    // The client's decision of 29 December: the second group ends at 6 = cancel, and only a
+    // patient who writes that they want more dates gets the closing message.
     await expect(answers.getByRole("button", { name: /^6 · Cancelar la cita/ })).toBeVisible({ timeout: 20_000 });
-    await answers.getByRole("button", { name: /^7 · Otras fechas disponibles/ }).click();
+    await expect(answers.getByRole("button", { name: /Otras fechas/ })).toHaveCount(0);
+    await page.getByLabel(/Mensaje del paciente/).fill("Quiero más fechas");
+    await page.getByRole("button", { name: "Enviar", exact: true }).click();
     await expect(page.getByText(/por el momento no tenemos más fechas disponibles/).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/Escalado a una persona/)).toBeVisible();
     // The appointment stays.

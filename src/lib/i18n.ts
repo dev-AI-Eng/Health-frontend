@@ -635,13 +635,13 @@ const COPY = {
     "Type the option number: a date, other dates or cancel",
   ],
   "chat.messageHint": [
-    "Para responder a una oferta, el paciente escribe el número de la opción: 1 a 5 son las fechas, 6 pide otras fechas y 7 cancela la cita (en el segundo grupo, 6 cancela y 7 pide otras fechas). También se entiende «la segunda», «otras fechas» o «cancelar».",
-    "To answer an offer, the patient types the option number: 1 to 5 are the dates, 6 asks for other dates and 7 cancels the appointment (in the second group, 6 cancels and 7 asks for other dates). Words such as \"la segunda\", \"otras fechas\" or \"cancelar\" are understood too.",
+    "Para responder a una oferta, el paciente escribe el número de la opción: 1 a 5 son las fechas, 6 pide otras fechas y 7 cancela la cita. En el segundo grupo solo hay 1 a 5 y 6 = cancelar; si el paciente escribe que quiere más fechas, recibe el mensaje de cierre. También se entiende «la segunda», «otras fechas» o «cancelar».",
+    "To answer an offer, the patient types the option number: 1 to 5 are the dates, 6 asks for other dates and 7 cancels the appointment. The second group has only 1 to 5 and 6 = cancel; a patient who writes that they want more dates gets the closing message. Words such as \"la segunda\", \"otras fechas\" or \"cancelar\" are understood too.",
   ],
   "chat.flowTitle": ["Reprogramación paso a paso", "Reschedule step by step"],
   "chat.flowHint": [
-    "Cada botón escribe el mensaje de un paso. Envíelos en orden con el mismo paciente: pedir fechas (primer grupo de 5) y otras fechas (segundo grupo). Elegir una fecha reprograma la cita. Pedir otras fechas en el segundo grupo da el mensaje de cierre y abre un pendiente; ahí 6 cancela la cita.",
-    "Each button writes the message for one step. Send them in order with the same patient: ask for dates (first group of 5) and other dates (second group). Choosing a date reschedules the appointment. Asking for other dates in the second group gets the closing message and opens a case; there, 6 cancels the appointment.",
+    "Cada botón escribe el mensaje de un paso. Envíelos en orden con el mismo paciente: pedir fechas (primer grupo de 5) y otras fechas (segundo grupo). Elegir una fecha reprograma la cita. En el segundo grupo, 6 cancela la cita (primero se pregunta si está seguro); escribir que quiere más fechas da el mensaje de cierre y abre un pendiente.",
+    "Each button writes the message for one step. Send them in order with the same patient: ask for dates (first group of 5) and other dates (second group). Choosing a date reschedules the appointment. In the second group, 6 cancels the appointment (the patient is asked first); writing that they want more dates gets the closing message and opens a case.",
   ],
   "chat.flow.ask": ["Pedir fechas", "Ask for dates"],
   "chat.flow.other": ["6 · Otras fechas", "6 · Other dates"],

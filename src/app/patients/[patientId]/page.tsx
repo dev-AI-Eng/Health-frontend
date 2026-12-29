@@ -10,6 +10,7 @@ import { intlLocale, translator } from "@/lib/i18n";
 import { load } from "@/lib/load";
 import { currentLocale } from "@/lib/locale";
 import { currentRole } from "@/lib/session";
+import { calendarDay } from "@/lib/when";
 
 /** Rendered per request: consents and appointments change under it. */
 export const dynamic = "force-dynamic";
@@ -71,7 +72,7 @@ export default async function PatientPage({
               {t("patient.birthDate")}
             </p>
             <p className="mt-1.5 text-sm font-medium">
-              {patient.birth_date ? date.format(new Date(patient.birth_date)) : "—"}
+              {patient.birth_date ? calendarDay(locale).format(new Date(patient.birth_date)) : "—"}
               {patient.age !== null ? (
                 <span className="text-muted-foreground ml-2">({patient.age})</span>
               ) : null}
