@@ -211,9 +211,9 @@ const importedList = (_: string, list: string) =>
 
 /** What an import did, which the API writes (`_commit_summary` in its onboarding routes) in up to four pieces. */
 const IMPORTED: ReadonlyArray<readonly [RegExp, string | ((...found: string[]) => string)]> = [
-  [/^Se importaron ([^.]+)\./, importedList],
+  [/^Se import(?:aron|ó) ([^.]+)\./, importedList],
   [/^No se importó nada: todas las filas están por revisar o se excluyeron\./, "Nothing was imported: every row is still to review or was excluded."],
-  [/ (\d+) filas? con errores no se importaron\./, " $1 row(s) with errors were not imported."],
+  [/ (\d+) filas? con errores no se import(?:aron|ó)\./, " $1 row(s) with errors were not imported."],
   [
     / (\d+) registro\(s\) ya existían y se reemplazaron con los datos del archivo; lo que se había corregido a mano en ellos se perdió\./,
     " $1 record(s) already existed and were replaced with the file's data; what had been corrected by hand in them was lost.",

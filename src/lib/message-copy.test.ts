@@ -40,8 +40,12 @@ test("what an import did is said whole in English", () => {
       "The columns were saved for the next file of this shape.",
   );
   assert.equal(
-    englishMessage("No se importó nada: todas las filas están por revisar o se excluyeron. 1 fila con errores no se importaron."),
+    englishMessage("No se importó nada: todas las filas están por revisar o se excluyeron. 1 fila con errores no se importó."),
     "Nothing was imported: every row is still to review or was excluded. 1 row(s) with errors were not imported.",
+  );
+  assert.equal(
+    englishMessage("Se importó 1 paciente. 0 filas con errores no se importaron."),
+    "Imported 1 patient. 0 row(s) with errors were not imported.",
   );
 });
 
