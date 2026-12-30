@@ -50,17 +50,32 @@ test.describe("the conversation simulator", () => {
     await page.goto("/conversation");
     const guide = page.getByRole("group", { name: "Reprogramación paso a paso" });
     const box = page.getByLabel(/Mensaje del paciente/);
+    const answers = ["6 · Otras fechas", "7 · Cancelar la cita", "2 · Elegir la fecha 2", "«la segunda» · en palabras"];
 
-    // Every step of the flow is a button that writes what a patient would send:
-    // asking for dates, "other dates" (6), cancelling (7), choosing by number and
-    // in words, and confirming.
+    // Point 27: before any offer, the steps that answer one are greyed out and say why.
+    for (const label of answers) {
+      await expect(guide.getByRole("button", { name: label })).toBeDisabled();
+      await expect(guide.getByRole("button", { name: label })).toHaveAttribute("title", /No aplica ahora/);
+    }
     for (const [label, message] of [
       ["Pedir fechas", "Quiero otra fecha"],
+      ["Confirmar la cita", "Sí, confirmo"],
+    ] as const) {
+      await guide.getByRole("button", { name: label }).click();
+      await expect(box).toHaveValue(message);
+    }
+
+    // Once the patient has an open offer, each answer is a button that writes what they would send.
+    await sendTurn(page, "Quiero otra fecha");
+    test.skip(
+      await page.getByText(/no tenemos más fechas disponibles/).first().isVisible(),
+      "this patient has used both groups on a database used before",
+    );
+    for (const [label, message] of [
       ["6 · Otras fechas", "6"],
       ["7 · Cancelar la cita", "7"],
       ["2 · Elegir la fecha 2", "2"],
       ["«la segunda» · en palabras", "la segunda"],
-      ["Confirmar la cita", "Sí, confirmo"],
     ] as const) {
       await guide.getByRole("button", { name: label }).click();
       await expect(box).toHaveValue(message);
@@ -70,13 +85,14 @@ test.describe("the conversation simulator", () => {
   test("an offer shows other dates and cancel as numbered options", async ({ page }) => {
     await sendTurn(page, "Quiero otra fecha");
 
-    // A patient's two groups last a day, so on a database used before, this
-    // patient may already be on the second one, where cancelling is 6, or past it.
+    // A patient's two groups last a day, so this patient may already be on the second one,
+    // which ends at 6 = cancel with no 7 (the client's rule of 29 December), or past it.
     await expect(
       page
-        .getByText(/6\. Otras fechas disponibles\s+7\. Cancelar la cita|6\. Cancelar la cita\s+7\. Otras fechas disponibles|no tenemos más fechas disponibles/)
+        .getByText(/6\. Otras fechas disponibles\s+7\. Cancelar la cita|6\. Cancelar la cita\s*$|no tenemos más fechas disponibles/)
         .first(),
     ).toBeVisible();
+    await expect(page.getByText(/6\. Cancelar la cita\s+7\./)).toHaveCount(0);
   });
 
   test("the clinic's own message opens the conversation", async ({ page }) => {

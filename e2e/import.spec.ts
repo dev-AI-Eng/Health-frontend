@@ -57,6 +57,8 @@ test.describe("the importer", () => {
       { timeout: 60000 },
     );
 
+    // On a database that already has these patients, point 8 asks before replacing them.
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Importar ahora" }).click();
     await expect(page.getByText("Importación terminada")).toBeVisible({ timeout: 60000 });
 
@@ -150,7 +152,14 @@ test.describe("the importer", () => {
           .isEnabled()
           .catch(() => false);
         if (enabled) {
+          // Point 8: patients the clinic already has are replaced only after staff agree.
+          const asked: string[] = [];
+          page.once("dialog", (dialog) => {
+            asked.push(dialog.message());
+            void dialog.accept();
+          });
           await page.getByRole("button", { name: "Importar ahora" }).click();
+          if (asked.length) expect(asked[0]).toContain("sus datos se reemplazan");
           await expect(page.getByText("Importación terminada")).toBeVisible({
             timeout: 60000,
           });
@@ -255,7 +264,7 @@ test.describe("answering what a file could not settle", () => {
     await page.getByRole("button", { name: "Revisar todas las filas" }).click();
     await page.getByRole("button", { name: "Importar ahora" }).click();
     await expect(page.getByText("Importación terminada")).toBeVisible({ timeout: 60000 });
-    await expect(page.getByText(/Se crearon 1 registro/).first()).toBeVisible();
+    await expect(page.getByText(/Se importó 1 paciente\./).first()).toBeVisible();
 
     // Known at that number: an unknown one is told nothing.
     await page.goto("/conversation");

@@ -99,7 +99,7 @@ test.describe("3 to 9: a new appointment", () => {
     await page.goto("/appointments/new");
     for (const label of ["Médico", "Sede", "Fecha"]) await expect(page.getByLabel(label, { exact: true })).toHaveValue("");
     for (const label of [/Tipo de cita/, /^Hora/, /Duración/]) await expect(page.getByLabel(label)).toHaveValue("");
-    await expect(page.getByPlaceholder("Escriba el documento")).toBeVisible();
+    await expect(page.getByPlaceholder("Nombre, documento o celular")).toBeVisible();
 
     await page.getByLabel(/^Hora/).fill("10:00");
     await agendar(page);

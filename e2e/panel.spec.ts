@@ -164,8 +164,8 @@ test.describe("appointments", () => {
     await page.getByRole("button", { name: "Historial" }).first().click();
     const history = page.getByRole("dialog");
     await expect(history.getByText("Agendada")).toBeVisible();
-    await expect(history.getByText(/Administración Demo/)).toBeVisible();
-    await expect(history.getByText(/panel/)).toBeVisible();
+    // On a database used before, the same day may hold an appointment with more history than this one.
+    await expect(history.getByText(/Agendada por Administración Demo · panel/).first()).toBeVisible();
   });
 
   test("a taken time is refused, and so is one outside the hours without a reason", async ({ page }) => {
@@ -211,6 +211,10 @@ test.describe("appointments", () => {
     await cancel.locator("button[type=submit]").click();
     await expect(page.getByText(/Cita cancelada/).first()).toBeVisible({ timeout: 20_000 });
     expect((await ask(page.request, "/review/appointments", { status: "cancelled", limit: 1 })).total).toBe(count + 1);
+
+    // Point 16: the list says on whose side the cancellation came from.
+    await page.goto(`/appointments?from=${to.date}&to=${to.date}&doctor=${to.doctor}&status=cancelled`);
+    await expect(page.getByText(/Cancelado por la clínica/).first()).toBeVisible();
   });
 
   test("a doctor's month shows the day's appointments and free time", async ({ page }) => {
@@ -259,7 +263,11 @@ test.describe("patients", () => {
     await form.getByLabel("Para qué autoriza").selectOption("telemedicine");
     await form.getByLabel("Versión de la política de datos").fill("2026-1");
     await form.getByRole("button", { name: "Guardar" }).click();
-    const entry = page.getByRole("listitem").filter({ hasText: "Telemedicina" }).filter({ hasText: "Vigente" });
+    // "Vigente" exactly: an authorization withdrawn on an earlier run reads "No vigente".
+    const entry = page
+      .getByRole("listitem")
+      .filter({ hasText: "Telemedicina" })
+      .filter({ has: page.getByText("Vigente", { exact: true }) });
     await expect(entry.first()).toBeVisible({ timeout: 20_000 });
     await entry.first().getByRole("button", { name: "Retirar" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Sí, retirar" }).click();
